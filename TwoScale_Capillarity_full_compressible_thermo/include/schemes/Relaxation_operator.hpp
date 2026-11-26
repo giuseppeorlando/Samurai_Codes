@@ -131,6 +131,21 @@ namespace samurai {
     const bool freeze_pI; /*!< Freeze the interfacial pressure at its value at the first Newton iteration of each cell */
 
   private:
+    /**
+     * Pressure equilibrium p_liq = p_g with the linearization method (Pelanti) for SG-EOS
+     * @param alpha_liq_loc liquid volume fraction before relaxation
+     * @param m_liq_loc liquid mass
+     * @param m_g_loc gas mass
+     * @param e_liq_0_loc liquid internal energy before relaxation
+     * @param e_g_0_loc gas internal energy before relaxation
+     * @return liquid volume fraction and pressure after relaxation
+     */
+    auto pressure_equilibrium(const Number alpha_liq_loc,
+                              const Number m_liq_loc,
+                              const Number m_g_loc,
+                              const Number e_liq_0_loc,
+                              const Number e_g_0_loc) const -> std::pair<Number, Number>;
+
     bool mass_transfer_NR; /*!< Auxiliary flag to check whether mass transfer inside relaxation is desired */
 
     bool relaxation_applied; /*!< Auxiliary flag to check whether relaxation has been applied */
@@ -312,14 +327,43 @@ namespace samurai {
                                                       alpha_l_scale = std::min(alpha_l_loc, alpha_g_loc*alpha_l_loc/alpha_liq_loc);
                                                       std::abs(dalpha_l_loc) > rtol_Newton*alpha_l_scale
                                                       but it is probably too restrictive. */
-                                             if((std::abs(F) > atol_Newton + rtol_Newton*((type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                                          p_ref :
-                                                                                          std::min(p_ref, sigma*std::abs(H_lim))) &&
-                                                 std::abs(dalpha_l_loc) > atol_Newton) || dH > rtol_Newton*Hmax) {
+                                             const bool relax_cell = (std::abs(F) > atol_Newton +
+                                                                                    rtol_Newton*((type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
+                                                                                                 p_ref :
+                                                                                                 std::min(p_ref, sigma*std::abs(H_lim))) &&
+                                                                      std::abs(dalpha_l_loc) > atol_Newton) || dH > rtol_Newton*Hmax;
+                                             if(relax_cell) {
                                                to_be_relaxed[cell] = 1;
                                                Newton_iterations[cell]++;
                                                relaxation_applied = true;
+                                             }
 
+                                             // Pressure equilibrium (no mass transfer since dH = 0): instantaneous relaxation
+                                             // (linearization method Pelanti) instead of dual-time stepping.
+                                             /* NOTE: Sigma_d is frozen at its current value, so that the total energy is conserved.
+                                                      The residual delta_p due to the variation of Sigma_d with rho_liq
+                                                      (zero if m_d = 0) is removed by the following iterations of the loop. */
+                                             if(relax_cell && type_relaxation[cell] == PRESSURE_EQUILIBRIUM) {
+                                               const auto [alpha_liq_new_loc, p_star] = pressure_equilibrium(alpha_liq_loc,
+                                                                                                             m_liq_loc, m_g_loc,
+                                                                                                             e_liq_loc, e_g_loc);
+                                               dalpha_l_loc = alpha_liq_new_loc*m_l_loc/m_liq_loc - alpha_l_loc;
+                                               alpha_l_loc += dalpha_l_loc;
+                                               alpha_l[cell]  = alpha_l_loc;
+                                               dalpha_l[cell] = dalpha_l_loc;
+                                               result(ALPHA_l_INDEX) = alpha_l_loc;
+
+                                               const auto surf_loc = sigma*inv_rho_loc*Sigma_d_loc;
+                                               result(Mliq_Eliq_INDEX) = m_liq_loc*
+                                                                         (EOS_phase_liq.e_value_RhoP(m_liq_loc/alpha_liq_new_loc, p_star) +
+                                                                          (chi_liq_loc/Y_liq_loc)*surf_loc);
+                                               result(Mg_Eg_INDEX)     = m_g_loc*
+                                                                         (EOS_phase_gas.e_value_RhoP(m_g_loc/
+                                                                                                     (static_cast<Number>(1.0) - alpha_liq_new_loc),
+                                                                                                     p_star) +
+                                                                          (chi_g_loc/Y_g_loc)*surf_loc);
+                                             }
+                                             else if(relax_cell) {
                                                // Compute the derivative w.r.t large scale volume fraction
                                                const auto c_liq_loc     = EOS_phase_liq.c_value_RhoP(rho_liq_loc, p_liq_loc);
                                                const auto Gamma_liq_loc = EOS_phase_liq.Gruneisen_Rhoe(rho_liq_loc, e_liq_loc);
@@ -443,9 +487,9 @@ namespace samurai {
                                                /* NOTE: Acoustic-impedance weighted interfacial pressure
                                                         (as in the instantaneous relaxation) seem to perform better,
                                                         but this choice is not consistent with the thermodynamic properties. */
-                                                /*const auto Z_liq_loc = rho_liq_loc*c_liq_loc;
-                                                const auto Z_g_loc   = rho_g_loc*c_g_loc;
-                                                const auto pI_k_loc  = (Z_g_loc*p_liq_loc + Z_liq_loc*p_g_loc)/(Z_liq_loc + Z_g_loc);*/
+                                               /*const auto Z_liq_loc = rho_liq_loc*c_liq_loc;
+                                               const auto Z_g_loc   = rho_g_loc*c_g_loc;
+                                               const auto pI_k_loc  = (Z_g_loc*p_liq_loc + Z_liq_loc*p_g_loc)/(Z_liq_loc + Z_g_loc);*/
 
                                                // Optionally freeze pI at its value at the first Newton iteration of the cell.
                                                // This is a rectangle rule for the interfacial work: the instantaneous relaxation
@@ -748,66 +792,12 @@ namespace samurai {
                                              const auto m_liq_loc = m_l_loc + m_d_loc;
 
                                              const auto alpha_l_loc = local_field(ALPHA_l_INDEX);
-                                             auto alpha_liq_loc     = alpha_l_loc*m_liq_loc/m_l_loc;
-                                                                      // TODO: Add a check in case of zero volume fraction
-                                             const auto alpha_g_loc = static_cast<Number>(1.0) - alpha_liq_loc;
-
-                                             // Compute initial values of the pressure (i.e. after hyperbolic operator)
-                                             const auto e_liq_0_loc = local_field(Mliq_Eliq_INDEX)/m_liq_loc;
-                                             const auto e_g_0_loc   = local_field(Mg_Eg_INDEX)/m_g_loc;
-
-                                             const auto rho_liq_loc = m_liq_loc/alpha_liq_loc;
-                                                                      // TODO: Add a check in case of zero volume fraction
-                                             const auto p_liq_loc   = EOS_phase_liq.pres_value_Rhoe(rho_liq_loc, e_liq_0_loc);
-
-                                             const auto rho_g_loc = m_g_loc/alpha_g_loc;
-                                                                    // TODO: Add a check in case of zero volume fraction
-                                             const auto p_g_loc   = EOS_phase_gas.pres_value_Rhoe(rho_g_loc, e_g_0_loc);
-
-                                             // Compute the pressure equilibrium with the linearization method (Pelanti)
-                                             const auto gamma_liq    = EOS_phase_liq.get_gamma();
-                                             const auto gamma_g      = EOS_phase_gas.get_gamma();
-                                             const auto pi_infty_liq = EOS_phase_liq.get_pi_infty();
-                                             const auto pi_infty_g   = EOS_phase_gas.get_pi_infty();
-
-                                             const auto a     = static_cast<Number>(1.0)
-                                                              + gamma_g*alpha_liq_loc
-                                                              + gamma_liq*alpha_g_loc;
-                                             // Acoustic-impedance weighted interfacial pressure
-                                             /*const auto c_liq_loc = EOS_phase_liq.c_value_RhoP(rho_liq_loc, p_liq_loc);
-                                             const auto c_g_loc   = EOS_phase_gas.c_value_RhoP(rho_g_loc, p_g_loc);
-                                             const auto Z_liq     = rho_liq_loc*c_liq_loc;
-                                             const auto Z_g       = rho_g_loc*c_g_loc;
-                                             const auto pI_0      = (Z_g*p_liq_loc + Z_liq*p_g_loc)/(Z_liq + Z_g);*/
-                                             /* NOTE: Same interfacial pressure as in the Newton step (chi_k = Y_k) */
-                                             const auto Y_liq_loc = m_liq_loc/(m_liq_loc + m_g_loc);
-                                             const auto pI_0      = Y_liq_loc*p_g_loc
-                                                                  + (static_cast<Number>(1.0) - Y_liq_loc)*p_liq_loc;
-                                             const auto C_liq = static_cast<Number>(2.0)*gamma_liq*pi_infty_liq
-                                                              + (gamma_liq - static_cast<Number>(1.0))*pI_0;
-                                             const auto C_g   = static_cast<Number>(2.0)*gamma_g*pi_infty_g
-                                                              + (gamma_g - static_cast<Number>(1.0))*pI_0;
-                                             const auto b     = C_liq*alpha_g_loc + C_g*alpha_liq_loc
-                                                              - (static_cast<Number>(1.0) + gamma_g)*alpha_liq_loc*p_liq_loc
-                                                              - (static_cast<Number>(1.0) + gamma_liq)*alpha_g_loc*p_g_loc;
-                                             const auto d     = -(C_g*alpha_liq_loc*p_liq_loc + C_liq*alpha_g_loc*p_g_loc);
-
-                                             const auto p_star = (-b + std::sqrt(b*b - static_cast<Number>(4.0)*a*d))/
-                                                                 (static_cast<Number>(2.0)*a);
-
-                                             // Update the volume fraction using the computed pressure
-                                             alpha_liq_loc *= ((gamma_liq - static_cast<Number>(1.0))*p_star +
-                                                               static_cast<Number>(2.0)*p_liq_loc + C_liq)/
-                                                              ((gamma_liq + static_cast<Number>(1.0))*p_star + C_liq);
-                                             #ifdef DEBUG_RELAXATION
-                                               if(std::isnan(p_star) ||
-                                                  alpha_liq_loc < static_cast<Number>(0.0) ||
-                                                  alpha_liq_loc > static_cast<Number>(1.0)) {
-                                                 std::cerr << "p_liq = " << p_liq_loc << ", p_g = " << p_g_loc
-                                                           << ", p_star = " << p_star << ", alpha_liq = " << alpha_liq_loc << std::endl;
-                                                 throw std::runtime_error("Non admissible state in the instantaneous pressure relaxation");
-                                               }
-                                             #endif
+                                             /* NOTE: Initial values of the internal energy (i.e. after hyperbolic operator) */
+                                             const auto [alpha_liq_loc, p_star] = pressure_equilibrium(alpha_l_loc*m_liq_loc/m_l_loc,
+                                                                                                       m_liq_loc, m_g_loc,
+                                                                                                       local_field(Mliq_Eliq_INDEX)/m_liq_loc,
+                                                                                                       local_field(Mg_Eg_INDEX)/m_g_loc);
+                                                                                  // TODO: Add a check in case of zero volume fraction
                                              const auto alpha_l_new_loc = alpha_liq_loc*m_l_loc/m_liq_loc;
                                              alpha_l[cell]              = alpha_l_new_loc;
                                              result(ALPHA_l_INDEX)      = alpha_l_new_loc;
@@ -824,6 +814,76 @@ namespace samurai {
                                            });
 
     return relaxation_step;
+  }
+
+  // Compute the pressure equilibrium p_liq = p_g with the linearization method (Pelanti) for SG-EOS,
+  // with phase 1 = liquid (large + small scale) and phase 2 = gas.
+  // Return the liquid volume fraction and the pressure after relaxation
+  //
+  template<class Field>
+  auto RelaxationOperator<Field>::pressure_equilibrium(const Number alpha_liq_loc,
+                                                       const Number m_liq_loc,
+                                                       const Number m_g_loc,
+                                                       const Number e_liq_0_loc,
+                                                       const Number e_g_0_loc) const -> std::pair<Number, Number> {
+    const auto alpha_g_loc = static_cast<Number>(1.0) - alpha_liq_loc;
+
+    // Compute initial values of the pressure
+    const auto rho_liq_loc = m_liq_loc/alpha_liq_loc;
+                             // TODO: Add a check in case of zero volume fraction
+    const auto p_liq_loc   = EOS_phase_liq.pres_value_Rhoe(rho_liq_loc, e_liq_0_loc);
+
+    const auto rho_g_loc = m_g_loc/alpha_g_loc;
+                           // TODO: Add a check in case of zero volume fraction
+    const auto p_g_loc   = EOS_phase_gas.pres_value_Rhoe(rho_g_loc, e_g_0_loc);
+
+    // Compute the pressure equilibrium with the linearization method (Pelanti)
+    const auto gamma_liq    = EOS_phase_liq.get_gamma();
+    const auto gamma_g      = EOS_phase_gas.get_gamma();
+    const auto pi_infty_liq = EOS_phase_liq.get_pi_infty();
+    const auto pi_infty_g   = EOS_phase_gas.get_pi_infty();
+
+    const auto a     = static_cast<Number>(1.0)
+                     + gamma_g*alpha_liq_loc
+                     + gamma_liq*alpha_g_loc;
+    // Acoustic-impedance weighted interfacial pressure
+    /*const auto c_liq_loc = EOS_phase_liq.c_value_RhoP(rho_liq_loc, p_liq_loc);
+    const auto c_g_loc   = EOS_phase_gas.c_value_RhoP(rho_g_loc, p_g_loc);
+    const auto Z_liq     = rho_liq_loc*c_liq_loc;
+    const auto Z_g       = rho_g_loc*c_g_loc;
+    const auto pI_0      = (Z_g*p_liq_loc + Z_liq*p_g_loc)/(Z_liq + Z_g);*/
+    /* NOTE: Same interfacial pressure as in the Newton step (chi_k = Y_k) */
+    const auto Y_liq_loc = m_liq_loc/(m_liq_loc + m_g_loc);
+    const auto pI_0      = Y_liq_loc*p_g_loc
+                         + (static_cast<Number>(1.0) - Y_liq_loc)*p_liq_loc;
+    const auto C_liq = static_cast<Number>(2.0)*gamma_liq*pi_infty_liq
+                     + (gamma_liq - static_cast<Number>(1.0))*pI_0;
+    const auto C_g   = static_cast<Number>(2.0)*gamma_g*pi_infty_g
+                     + (gamma_g - static_cast<Number>(1.0))*pI_0;
+    const auto b     = C_liq*alpha_g_loc + C_g*alpha_liq_loc
+                     - (static_cast<Number>(1.0) + gamma_g)*alpha_liq_loc*p_liq_loc
+                     - (static_cast<Number>(1.0) + gamma_liq)*alpha_g_loc*p_g_loc;
+    const auto d     = -(C_g*alpha_liq_loc*p_liq_loc + C_liq*alpha_g_loc*p_g_loc);
+
+    const auto p_star = (-b + std::sqrt(b*b - static_cast<Number>(4.0)*a*d))/
+                        (static_cast<Number>(2.0)*a);
+
+    // Update the volume fraction using the computed pressure
+    const auto alpha_liq_new_loc = alpha_liq_loc*
+                                   ((gamma_liq - static_cast<Number>(1.0))*p_star +
+                                    static_cast<Number>(2.0)*p_liq_loc + C_liq)/
+                                   ((gamma_liq + static_cast<Number>(1.0))*p_star + C_liq);
+    #ifdef DEBUG_RELAXATION
+      if(std::isnan(p_star) ||
+         alpha_liq_new_loc < static_cast<Number>(0.0) ||
+         alpha_liq_new_loc > static_cast<Number>(1.0)) {
+        std::cerr << "p_liq = " << p_liq_loc << ", p_g = " << p_g_loc
+                  << ", p_star = " << p_star << ", alpha_liq = " << alpha_liq_new_loc << std::endl;
+        throw std::runtime_error("Non admissible state in the instantaneous pressure relaxation");
+      }
+    #endif
+
+    return {alpha_liq_new_loc, p_star};
   }
 
 } // end of namespace
