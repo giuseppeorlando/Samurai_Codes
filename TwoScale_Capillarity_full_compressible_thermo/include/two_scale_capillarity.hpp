@@ -926,8 +926,8 @@ void TwoScaleCapillarity<dim>::apply_relaxation(auto& relaxation_op) {
   // Initialize the variables
   Newton_iterations.fill(0);
   dalpha_l.fill(std::numeric_limits<Number>::infinity());
-  Relaxation_operator.set_mass_transfer_NR(mass_transfer); // In principle we might think to disable it after a certain
-                                                           // number of iterations (as in Arthur's code), not done here.
+  Relaxation_operator.set_mass_transfer_NR(mass_transfer); // Disabled after max_Newton_iters/2 iterations
+                                                           // (together with the update of the geometry)
 
   // Loop of Newton method. Conceptually, a loop over cells followed by a Newton loop
   // over each cell would (could?) be more logic, but this would lead to issues to call 'update_geometry'

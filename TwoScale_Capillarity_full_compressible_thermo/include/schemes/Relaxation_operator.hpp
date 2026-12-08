@@ -269,41 +269,26 @@ namespace samurai {
                                                                   // TODO: Add a check in case of zero volume fraction
                                              const auto p_g_loc   = EOS_phase_gas.pres_value_Rhoe(rho_g_loc, e_g_loc);
 
-                                             // Prepare for mass transfer if desired
-                                             Number H_lim,
-                                                    dH;
+                                             // Relaxation toward the local Laplace law where the curvature is defined,
+                                             // toward pressure equilibrium otherwise
+                                             const bool pressure_eq = std::isnan(H_loc);
+                                             type_relaxation[cell]  = pressure_eq ? PRESSURE_EQUILIBRIUM : LOCAL_LAPLACE;
+
+                                             // Prepare for mass transfer if desired: the curvature is limited to Hmax
+                                             // in the mixture region (no mass transfer for pressure equilibrium)
                                              const auto fac_Ru      = sigma*Hmax*(static_cast<Number>(3.0)/kappa -
                                                                                   static_cast<Number>(1.0));
                                              const auto mom_squared = local_field(RHO_U_INDEX)*local_field(RHO_U_INDEX)
                                                                     + local_field(RHO_U_INDEX + 1)*local_field(RHO_U_INDEX + 1);
                                              const auto mom_dot_vel = mom_squared/rho_loc;
-                                             if(!std::isnan(H_loc)) {
-                                               type_relaxation[cell] = LOCAL_LAPLACE;
-
-                                               // Compute region where performing inter-scale transfer
+                                             auto H_lim = H_loc;
+                                             if(!pressure_eq && mass_transfer_NR &&
+                                                alpha_l_loc > alpha_l_min && alpha_l_loc < alpha_l_max &&
+                                                alpha_d_loc < alpha_d_max &&
+                                                alpha_l_loc*fac_Ru <= static_cast<Number>(0.5)*mom_dot_vel) {
                                                H_lim = std::min(H_loc, Hmax);
-                                               if(mass_transfer_NR) {
-                                                 if(alpha_l_loc > alpha_l_min && alpha_l_loc < alpha_l_max &&
-                                                    alpha_d_loc < alpha_d_max &&
-                                                    alpha_l_loc*fac_Ru <= static_cast<Number>(0.5)*mom_dot_vel) {
-                                                   ;
-                                                 }
-                                                 else {
-                                                   H_lim = H_loc;
-                                                 }
-                                               }
-                                               else {
-                                                 H_lim = H_loc;
-                                               }
-
-                                               dH = H_loc - H_lim;
                                              }
-                                             else {
-                                               type_relaxation[cell] = PRESSURE_EQUILIBRIUM;
-
-                                               H_lim = H_loc; // Useless, set to NaN
-                                               dH    = static_cast<Number>(0.0);
-                                             }
+                                             const auto dH = pressure_eq ? static_cast<Number>(0.0) : H_loc - H_lim;
 
                                              // Compute the nonlinear function for which we seek the zero
                                              // (basically the Laplace law or the pressure equilibrium)
@@ -313,22 +298,17 @@ namespace samurai {
                                                                   rho_z_loc*std::cbrt(inv_m_l_loc*inv_m_l_loc*inv_alpha_l_loc);
                                                                   // TODO: Add a check in case of zero volume fraction
                                              const auto F_SS    = alpha_d_loc*delta_p - alpha_l_loc*aux_SS;
-                                             const auto F       = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                  delta_p : F_LS + F_SS;
+                                             const auto F       = pressure_eq ? delta_p : F_LS + F_SS;
 
                                              // Perform the relaxation only where really needed
-                                             /* NOTE: The stagnation check on dalpha_l is relative to the smallest volume fraction:
-                                                      since dalpha_l ~ min(alpha_liq/(rho c^2)_liq, alpha_g/(rho c^2)_g)*delta_p,
-                                                      an absolute threshold would stop residual-phase cells
-                                                      (e.g. alpha_l ~ 1e-8) after one iteration, possibly far from equilibrium.
-                                                      Recall that alpha_g*alpha_l/alpha_liq is the variation of alpha_l
-                                                      which empties the gas phase
-                                                      A way to avoid it would be to use a relative threshold, such as
-                                                      alpha_l_scale = std::min(alpha_l_loc, alpha_g_loc*alpha_l_loc/alpha_liq_loc);
-                                                      std::abs(dalpha_l_loc) > rtol_Newton*alpha_l_scale
-                                                      but it is probably too restrictive. */
+                                             /* NOTE: The stagnation check on dalpha_l is absolute. Since
+                                                      dalpha_l ~ min(alpha_liq/(rho c^2)_liq, alpha_g/(rho c^2)_g)*delta_p,
+                                                      it may stop residual-phase cells (e.g. alpha_l ~ 1e-8) after one iteration,
+                                                      possibly far from equilibrium. A relative threshold, e.g. with respect to
+                                                      min(alpha_l, alpha_g*alpha_l/alpha_liq) (the latter being the variation of alpha_l
+                                                      which empties the gas phase), would avoid it, but it is probably too restrictive. */
                                              const bool relax_cell = (std::abs(F) > atol_Newton +
-                                                                                    rtol_Newton*((type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
+                                                                                    rtol_Newton*(pressure_eq ?
                                                                                                  p_ref :
                                                                                                  std::min(p_ref, sigma*std::abs(H_lim))) &&
                                                                       std::abs(dalpha_l_loc) > atol_Newton) || dH > rtol_Newton*Hmax;
@@ -343,7 +323,7 @@ namespace samurai {
                                              /* NOTE: Sigma_d is frozen at its current value, so that the total energy is conserved.
                                                       The residual delta_p due to the variation of Sigma_d with rho_liq
                                                       (zero if m_d = 0) is removed by the following iterations of the loop. */
-                                             if(relax_cell && type_relaxation[cell] == PRESSURE_EQUILIBRIUM) {
+                                             if(relax_cell && pressure_eq) {
                                                const auto [alpha_liq_new_loc, p_star] = pressure_equilibrium(alpha_liq_loc,
                                                                                                              m_liq_loc, m_g_loc,
                                                                                                              e_liq_loc, e_g_loc);
@@ -364,6 +344,7 @@ namespace samurai {
                                                                           (chi_g_loc/Y_g_loc)*surf_loc);
                                              }
                                              else if(relax_cell) {
+                                               // Local Laplace law: dual-time stepping
                                                // Compute the derivative w.r.t large scale volume fraction
                                                const auto c_liq_loc     = EOS_phase_liq.c_value_RhoP(rho_liq_loc, p_liq_loc);
                                                const auto Gamma_liq_loc = EOS_phase_liq.Gruneisen_Rhoe(rho_liq_loc, e_liq_loc);
@@ -387,8 +368,7 @@ namespace samurai {
                                                                             + alpha_d_loc*ddelta_p_dalpha_l
                                                                             - static_cast<Number>(2.0/3.0)*aux_SS;
                                                                             // TODO: Add a check in case of zero volume fraction
-                                               const auto dF_dalpha_l       = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                              ddelta_p_dalpha_l : dF_LS_dalpha_l + dF_SS_dalpha_l;
+                                               const auto dF_dalpha_l       = dF_LS_dalpha_l + dF_SS_dalpha_l;
 
                                                // Compute the pseudo time step starting as initial guess
                                                // from the ideal unmodified Newton method
@@ -431,8 +411,6 @@ namespace samurai {
                                                }
 
                                                // Auxiliary partial derivatives
-                                               // (for PRESSURE_EQUILIBRIUM F = delta_p, so dF = ddelta_p; they do not
-                                               // contribute anyway since dH = 0 implies r_ml = B_liq = B_g = 0, i.e. R = 0)
                                                const auto ddelta_p_drhoz = -sigma*inv_rho_loc*
                                                                            std::cbrt(inv_rho_liq_loc*inv_rho_liq_loc)*
                                                                            rho_Gamma_jump;
@@ -440,8 +418,7 @@ namespace samurai {
                                                const auto dF_SS_drhoz    = static_cast<Number>(-2.0/3.0)*sigma*
                                                                            std::cbrt(inv_rho_liq_loc*inv_rho_liq_loc)
                                                                          + alpha_d_loc*ddelta_p_drhoz;
-                                               const auto dF_drhoz       = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                           ddelta_p_drhoz : dF_LS_drhoz + dF_SS_drhoz;
+                                               const auto dF_drhoz       = dF_LS_drhoz + dF_SS_drhoz;
 
                                                const auto ddelta_p_dmd = -m_g_loc*inv_alpha_g_loc*inv_alpha_g_loc*
                                                                          (c_g_loc*c_g_loc - p_g_loc/rho_g_loc*Gamma_g_loc)*
@@ -449,8 +426,7 @@ namespace samurai {
                                                                          // TODO: Add a check in case of zero volume fraction
                                                const auto dF_LS_dmd    = alpha_l_loc*ddelta_p_dmd;
                                                const auto dF_SS_dmd    = (delta_p + m_d_loc*ddelta_p_dmd)*inv_rho_liq_loc;
-                                               const auto dF_dmd       = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                         ddelta_p_dmd : dF_LS_dmd + dF_SS_dmd;
+                                               const auto dF_dmd       = dF_LS_dmd + dF_SS_dmd;
 
                                                const auto ddelta_p_dml = (c_liq_loc*c_liq_loc - p_liq_loc/rho_liq_loc*Gamma_liq_loc)*
                                                                          inv_alpha_l_loc
@@ -466,13 +442,10 @@ namespace samurai {
                                                                           static_cast<Number>(1.0/3.0)*aux_SS)*inv_rho_liq_loc
                                                                        - F_SS*inv_m_l_loc;
                                                                          // TODO: Add a check in case of zero volume fraction
-                                               const auto dF_dml       = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                         ddelta_p_dml : dF_LS_dml + dF_SS_dml;
+                                               const auto dF_dml       = dF_LS_dml + dF_SS_dml;
 
-                                               const auto fac_de_star    = (type_relaxation[cell] == PRESSURE_EQUILIBRIUM)?
-                                                                           static_cast<Number>(1.0) : alpha_liq_loc;
-                                               const auto dF_de_star_liq = fac_de_star*rho_liq_loc*Gamma_liq_loc;
-                                               const auto dF_de_star_g   = -fac_de_star*rho_g_loc*Gamma_g_loc;
+                                               const auto dF_de_star_liq = alpha_liq_loc*rho_liq_loc*Gamma_liq_loc;
+                                               const auto dF_de_star_g   = -alpha_liq_loc*rho_g_loc*Gamma_g_loc;
 
                                                // Auxiliary definitions
                                                const auto r_ml = -m_l_loc*sigma*dH;
@@ -514,10 +487,8 @@ namespace samurai {
                                                                            rho*z/Sigma = rho_liq^(2/3)*/
 
                                                const auto Y_l_loc = m_l_loc*inv_rho_loc;
-                                               const auto A_liq   = std::isnan(H_loc)? -pI_loc*Y_liq_loc/Y_l_loc :
-                                                                                       -chi_liq_loc*sigma*H_loc - pI_loc*Y_liq_loc/Y_l_loc;
-                                               const auto A_g     = std::isnan(H_loc)? pI_loc*Y_liq_loc/Y_l_loc :
-                                                                                       -chi_g_loc*sigma*H_loc + pI_loc*Y_liq_loc/Y_l_loc;
+                                               const auto A_liq   = -chi_liq_loc*sigma*H_loc - pI_loc*Y_liq_loc/Y_l_loc;
+                                               const auto A_g     = -chi_g_loc*sigma*H_loc + pI_loc*Y_liq_loc/Y_l_loc;
                                                const auto DF      = dF_dalpha_l
                                                                   + dF_de_star_liq*A_liq/m_liq_loc
                                                                   + dF_de_star_g*A_g/m_g_loc;
