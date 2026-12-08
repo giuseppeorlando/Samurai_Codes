@@ -373,36 +373,50 @@ TwoScaleCapillarity<dim>::TwoScaleCapillarity(const xt::xtensor_fixed<double, xt
     // Attach the fields to the mesh
     create_fields();
 
+    // Configure the test case (needed also for the boundary conditions in case of restart)
+    SolverContext<Traits, AuxFields> ctx{mesh, conserved_variables,
+                                         EOS_phase_liq, EOS_phase_gas,
+                                         alpha_l, grad_alpha_l, normal, H,
+                                         gradient, divergence,
+                                         aux_fields};
+    ctx.params["sigma"] = sigma;
+    ctx.params["alpha_residual"] = sim_param.alpha_residual;
+    ctx.params["mod_grad_alpha_l_min"] = mod_grad_alpha_l_min;
+    test_case->setup(ctx);
+
     // Initialize the fields
     if(sim_param.restart_file.empty()) {
       mesh = {box, sim_param.min_level, sim_param.max_level, {{false, true}}};
 
       resize_all_fields();
-      SolverContext<Traits, AuxFields> ctx{mesh, conserved_variables,
-                                           EOS_phase_liq, EOS_phase_gas,
-                                           alpha_l, grad_alpha_l, normal, H,
-                                           gradient, divergence,
-                                           aux_fields};
-      ctx.params["sigma"] = sigma;
-      ctx.params["alpha_residual"] = sim_param.alpha_residual;
-      ctx.params["mod_grad_alpha_l_min"] = mod_grad_alpha_l_min;
-      test_case->setup(ctx);
       // Apply boundary conditions before initialization
       // (so that the initial gradient of alpha_l already employs them)
       test_case->bc_fn();
       test_case->init_fn();
     }
     else {
-      samurai::load(sim_param.restart_file, mesh, conserved_variables,
-                                                  grad_alpha_l, normal, H,
-                                                  aux_fields.rho_liq, aux_fields.p_liq, aux_fields.T_liq,
-                                                  aux_fields.rho_g, aux_fields.p_g, aux_fields.T_g,
-                                                  aux_fields.p,
-                                                  aux_fields.alpha_d, aux_fields.Sigma_d,
-                                                  aux_fields.vel, aux_fields.Mach);
+      // samurai::load builds the mesh from the cells only (no periodicity, domain not a box):
+      // build it from the cells of the restart file with the domain and the periodicity
+      // of the reference mesh, and then load the fields
+      HighFive::FileAccessProps fapl;
+      #ifdef SAMURAI_WITH_MPI
+        fapl.add(HighFive::MPIOFileAccess{MPI_COMM_WORLD, MPI_INFO_NULL});
+        fapl.add(HighFive::MPIOCollectiveMetadata{});
+      #endif
+      HighFive::File file(sim_param.restart_file + ".h5", HighFive::File::ReadOnly, fapl);
+      const mesh_type ref_mesh = {box, sim_param.min_level, sim_param.max_level, {{false, true}}};
+      typename mesh_type::ca_type ca;
+      samurai::load(file, ca);
+      mesh = mesh_type(ca, ref_mesh);
+      samurai::load_fields(file, mesh, conserved_variables,
+                                       grad_alpha_l, normal, H,
+                                       aux_fields.rho_liq, aux_fields.p_liq, aux_fields.T_liq,
+                                       aux_fields.rho_g, aux_fields.p_g, aux_fields.T_g,
+                                       aux_fields.p,
+                                       aux_fields.alpha_d, aux_fields.Sigma_d,
+                                       aux_fields.vel, aux_fields.Mach);
       alpha_l.resize();
       extract_alpha_l();
-      // TO DO: Likely periodic bcs will not work
 
       // Apply boundary conditions
       test_case->bc_fn();
@@ -1194,7 +1208,7 @@ void TwoScaleCapillarity<dim>::run(const std::string& num_flux_hyp,
     filename += "_no_mass_transfer";
   }
 
-  const auto dt_save = Tf/static_cast<Number>(nfiles);
+  const auto dt_save = (Tf - t0)/static_cast<Number>(nfiles);
 
   // Auxiliary variables to save current state in case of second order
   #ifdef ORDER_2
@@ -1379,7 +1393,7 @@ void TwoScaleCapillarity<dim>::run(const std::string& num_flux_hyp,
     execute_postprocess(t);
 
     // Save the results
-    if(t >= static_cast<Number>(nsave + 1)*dt_save || t == Tf) {
+    if(t >= t0 + static_cast<Number>(nsave + 1)*dt_save || t == Tf) {
       const std::string suffix = (nfiles != 1) ? "_ite_" + Utilities::unsigned_to_string(++nsave) : "";
       save(suffix, conserved_variables,
                    grad_alpha_l, normal, H,

@@ -229,7 +229,10 @@ void LiquidColumn<Traits, AuxFields>::init_variables(Context& ctx,
                         );
 
   // Update geometrical quantities
-  ctx.grad_alpha_l = ctx.gradient(ctx.alpha_l);
+  // (apply the operator in place, so that the field keeps its name, which is needed for the restart)
+  samurai::update_ghost_mr(ctx.alpha_l);
+  ctx.grad_alpha_l.fill(static_cast<Number>(0.0));
+  ctx.gradient.apply(ctx.grad_alpha_l, ctx.alpha_l);
 
   samurai::for_each_cell(ctx.mesh,
                          [&](const auto& cell)
