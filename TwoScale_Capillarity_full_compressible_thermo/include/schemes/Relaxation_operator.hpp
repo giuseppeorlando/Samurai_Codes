@@ -694,48 +694,50 @@ namespace samurai {
                                                }
                                              }
 
-                                             // Check if resulting state is admissible
-                                             const auto m_d_loc_res       = result(Md_INDEX);
-                                             const auto m_l_loc_res       = result(Ml_INDEX);
-                                             const auto m_liq_loc_res     = m_l_loc_res + m_d_loc_res;
-                                             /* NOTE: This is in principle equal to m_liq_loc computed at the beginning
-                                                      of the relaxation but, for the sake of coherence, and to avoid any
-                                                      round-off effect we take the final value */
-                                             const auto m_g_loc_res       = result(Mg_INDEX);
-                                             const auto rho_loc_res       = m_liq_loc_res + m_g_loc_res;
-                                             const auto alpha_d_loc_res   = alpha_l_loc*m_d_loc_res/m_l_loc_res;
-                                                                            // TODO: Add a check in case of zero volume fraction
-                                             const auto alpha_liq_loc_res = alpha_l_loc + alpha_d_loc_res;
-                                             const auto rho_liq_loc_res   = m_liq_loc_res/alpha_liq_loc_res;
-                                             const auto Sigma_d_loc_res   = result(RHO_Z_INDEX)/
-                                                                            std::cbrt(rho_liq_loc_res*rho_liq_loc_res);
-                                             const auto Y_liq_loc_res     = m_liq_loc_res/rho_loc_res;
-                                             const auto chi_liq_loc_res   = Y_liq_loc_res;
-                                             const auto e_liq_loc_res     = result(Mliq_Eliq_INDEX)/m_liq_loc_res
-                                                                          - sigma*(chi_liq_loc_res/(rho_loc_res*Y_liq_loc_res))*
-                                                                            Sigma_d_loc_res;
-                                             const auto p_liq_loc_res     = EOS_phase_liq.pres_value_Rhoe(rho_liq_loc_res,
-                                                                                                          e_liq_loc_res);
-                                             const auto c_liq_loc_res     = EOS_phase_liq.c_value_RhoP(rho_liq_loc_res,
-                                                                                                       p_liq_loc_res);
-                                             if(std::isnan(c_liq_loc_res)) {
-                                                std::cerr << "p_liq_loc_res = " << p_liq_loc_res << std::endl;
-                                                throw std::runtime_error("Non admissible liquid pressure inside Newton step");
-                                             }
+                                             #ifdef DEBUG_RELAXATION
+                                               // Check if resulting state is admissible
+                                               const auto m_d_loc_res       = result(Md_INDEX);
+                                               const auto m_l_loc_res       = result(Ml_INDEX);
+                                               const auto m_liq_loc_res     = m_l_loc_res + m_d_loc_res;
+                                               /* NOTE: This is in principle equal to m_liq_loc computed at the beginning
+                                                        of the relaxation but, for the sake of coherence, and to avoid any
+                                                        round-off effect we take the final value */
+                                               const auto m_g_loc_res       = result(Mg_INDEX);
+                                               const auto rho_loc_res       = m_liq_loc_res + m_g_loc_res;
+                                               const auto alpha_d_loc_res   = alpha_l_loc*m_d_loc_res/m_l_loc_res;
+                                                                              // TODO: Add a check in case of zero volume fraction
+                                               const auto alpha_liq_loc_res = alpha_l_loc + alpha_d_loc_res;
+                                               const auto rho_liq_loc_res   = m_liq_loc_res/alpha_liq_loc_res;
+                                               const auto Sigma_d_loc_res   = result(RHO_Z_INDEX)/
+                                                                              std::cbrt(rho_liq_loc_res*rho_liq_loc_res);
+                                               const auto Y_liq_loc_res     = m_liq_loc_res/rho_loc_res;
+                                               const auto chi_liq_loc_res   = Y_liq_loc_res;
+                                               const auto e_liq_loc_res     = result(Mliq_Eliq_INDEX)/m_liq_loc_res
+                                                                            - sigma*(chi_liq_loc_res/(rho_loc_res*Y_liq_loc_res))*
+                                                                              Sigma_d_loc_res;
+                                               const auto p_liq_loc_res     = EOS_phase_liq.pres_value_Rhoe(rho_liq_loc_res,
+                                                                                                            e_liq_loc_res);
+                                               const auto c_liq_loc_res     = EOS_phase_liq.c_value_RhoP(rho_liq_loc_res,
+                                                                                                         p_liq_loc_res);
+                                               if(std::isnan(c_liq_loc_res)) {
+                                                 std::cerr << "p_liq_loc_res = " << p_liq_loc_res << std::endl;
+                                                 throw std::runtime_error("Non admissible liquid pressure inside Newton step");
+                                               }
 
-                                             const auto alpha_g_loc_res = static_cast<Number>(1.0) - alpha_liq_loc_res;
-                                             const auto rho_g_loc_res   = m_g_loc_res/alpha_g_loc_res;
-                                             const auto Y_g_loc_res     = static_cast<Number>(1.0) - Y_liq_loc_res;
-                                             const auto chi_g_loc_res   = Y_g_loc_res;
-                                             const auto e_g_loc_res     = result(Mg_Eg_INDEX)/m_g_loc_res
-                                                                        - sigma*(chi_g_loc_res/(rho_loc_res*Y_g_loc_res))*
-                                                                          Sigma_d_loc_res;
-                                             const auto p_g_loc_res     = EOS_phase_gas.pres_value_Rhoe(rho_g_loc_res, e_g_loc_res);
-                                             const auto c_g_loc_res     = EOS_phase_gas.c_value_RhoP(rho_g_loc_res, p_g_loc_res);
-                                             if(std::isnan(c_g_loc_res)) {
-                                                std::cerr << "p_g_loc_res = " << p_g_loc_res << std::endl;
-                                                throw std::runtime_error("Non admissible gas pressure inside Newton step");
-                                             }
+                                               const auto alpha_g_loc_res = static_cast<Number>(1.0) - alpha_liq_loc_res;
+                                               const auto rho_g_loc_res   = m_g_loc_res/alpha_g_loc_res;
+                                               const auto Y_g_loc_res     = static_cast<Number>(1.0) - Y_liq_loc_res;
+                                               const auto chi_g_loc_res   = Y_g_loc_res;
+                                               const auto e_g_loc_res     = result(Mg_Eg_INDEX)/m_g_loc_res
+                                                                          - sigma*(chi_g_loc_res/(rho_loc_res*Y_g_loc_res))*
+                                                                            Sigma_d_loc_res;
+                                               const auto p_g_loc_res     = EOS_phase_gas.pres_value_Rhoe(rho_g_loc_res, e_g_loc_res);
+                                               const auto c_g_loc_res     = EOS_phase_gas.c_value_RhoP(rho_g_loc_res, p_g_loc_res);
+                                               if(std::isnan(c_g_loc_res)) {
+                                                 std::cerr << "p_g_loc_res = " << p_g_loc_res << std::endl;
+                                                 throw std::runtime_error("Non admissible gas pressure inside Newton step");
+                                               }
+                                             #endif
                                            });
 
     return relaxation_step;
