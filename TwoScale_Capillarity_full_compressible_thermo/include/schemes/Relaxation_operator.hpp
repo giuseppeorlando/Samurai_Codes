@@ -4,6 +4,12 @@
 //
 // Author: Giuseppe Orlando, 2026
 //
+// Variant of Relaxation_operator.hpp (strategy B): where the curvature is undefined, the large-scale
+// capillary contribution is neglected (H = 0), so that the target is the Laplace law of the small-scale
+// structure p_liq - p_g = (2/3)*sigma*Sigma_d/alpha_liq (pressure equilibrium if Sigma_d = 0).
+// It is always reached with the instantaneous relaxation (linearization method Pelanti),
+// generalized to a pressure jump frozen at its value before relaxation.
+//
 #pragma once
 
 #include "flux_base.hpp"
@@ -138,13 +144,15 @@ namespace samurai {
      * @param m_g_loc gas mass
      * @param e_liq_0_loc liquid internal energy before relaxation
      * @param e_g_0_loc gas internal energy before relaxation
-     * @return liquid volume fraction and pressure after relaxation
+     * @param delta_p_target desired pressure jump p_liq - p_g after relaxation
+     * @return liquid volume fraction and phasic pressures after relaxation
      */
     auto pressure_equilibrium(const Number alpha_liq_loc,
                               const Number m_liq_loc,
                               const Number m_g_loc,
                               const Number e_liq_0_loc,
-                              const Number e_g_0_loc) const -> std::pair<Number, Number>;
+                              const Number e_g_0_loc,
+                              const Number delta_p_target) const -> std::tuple<Number, Number, Number>;
 
     bool mass_transfer_NR; /*!< Auxiliary flag to check whether mass transfer inside relaxation is desired */
 
@@ -269,9 +277,12 @@ namespace samurai {
                                                                   // TODO: Add a check in case of zero volume fraction
                                              const auto p_g_loc   = EOS_phase_gas.pres_value_Rhoe(rho_g_loc, e_g_loc);
 
-                                             // Relaxation toward the local Laplace law where the curvature is defined,
-                                             // toward pressure equilibrium otherwise
+                                             // Relaxation toward the local Laplace law where the curvature is defined.
+                                             // Where it is undefined, the large-scale capillary contribution is neglected (H = 0),
+                                             // so that the target is the Laplace law of the small-scale structure
+                                             // p_liq - p_g = delta_p_SS (pressure equilibrium if Sigma_d = 0)
                                              const bool pressure_eq = std::isnan(H_loc);
+                                             const auto delta_p_SS  = static_cast<Number>(2.0/3.0)*sigma*Sigma_d_loc/alpha_liq_loc;
                                              type_relaxation[cell]  = pressure_eq ? PRESSURE_EQUILIBRIUM : LOCAL_LAPLACE;
 
                                              // Prepare for mass transfer if desired: the curvature is limited to Hmax
@@ -298,7 +309,7 @@ namespace samurai {
                                                                   rho_z_loc*std::cbrt(inv_m_l_loc*inv_m_l_loc*inv_alpha_l_loc);
                                                                   // TODO: Add a check in case of zero volume fraction
                                              const auto F_SS    = alpha_d_loc*delta_p - alpha_l_loc*aux_SS;
-                                             const auto F       = pressure_eq ? delta_p : F_LS + F_SS;
+                                             const auto F       = pressure_eq ? delta_p - delta_p_SS : F_LS + F_SS;
 
                                              // Perform the relaxation only where really needed
                                              /* NOTE: The stagnation check on dalpha_l is absolute. Since
@@ -318,15 +329,17 @@ namespace samurai {
                                                relaxation_applied = true;
                                              }
 
-                                             // Pressure equilibrium (no mass transfer since dH = 0): instantaneous relaxation
-                                             // (linearization method Pelanti) instead of dual-time stepping.
-                                             /* NOTE: Sigma_d is frozen at its current value, so that the total energy is conserved.
-                                                      The residual delta_p due to the variation of Sigma_d with rho_liq
+                                             // Curvature undefined (no mass transfer since dH = 0): instantaneous relaxation
+                                             // (linearization method Pelanti) toward p_liq - p_g = delta_p_SS instead of dual-time stepping.
+                                             /* NOTE: Sigma_d and delta_p_SS are frozen at their current values, so that the total energy
+                                                      is conserved. The residual due to the variation of Sigma_d and alpha_liq
                                                       (zero if m_d = 0) is removed by the following iterations of the loop. */
                                              if(relax_cell && pressure_eq) {
-                                               const auto [alpha_liq_new_loc, p_star] = pressure_equilibrium(alpha_liq_loc,
-                                                                                                             m_liq_loc, m_g_loc,
-                                                                                                             e_liq_loc, e_g_loc);
+                                               const auto [alpha_liq_new_loc, p_liq_star, p_g_star] =
+                                                 pressure_equilibrium(alpha_liq_loc,
+                                                                      m_liq_loc, m_g_loc,
+                                                                      e_liq_loc, e_g_loc,
+                                                                      delta_p_SS);
                                                dalpha_l_loc = alpha_liq_new_loc*m_l_loc/m_liq_loc - alpha_l_loc;
                                                alpha_l_loc += dalpha_l_loc;
                                                alpha_l[cell]  = alpha_l_loc;
@@ -335,12 +348,12 @@ namespace samurai {
 
                                                const auto surf_loc = sigma*inv_rho_loc*Sigma_d_loc;
                                                result(Mliq_Eliq_INDEX) = m_liq_loc*
-                                                                         (EOS_phase_liq.e_value_RhoP(m_liq_loc/alpha_liq_new_loc, p_star) +
+                                                                         (EOS_phase_liq.e_value_RhoP(m_liq_loc/alpha_liq_new_loc, p_liq_star) +
                                                                           (chi_liq_loc/Y_liq_loc)*surf_loc);
                                                result(Mg_Eg_INDEX)     = m_g_loc*
                                                                          (EOS_phase_gas.e_value_RhoP(m_g_loc/
                                                                                                      (static_cast<Number>(1.0) - alpha_liq_new_loc),
-                                                                                                     p_star) +
+                                                                                                     p_g_star) +
                                                                           (chi_g_loc/Y_g_loc)*surf_loc);
                                              }
                                              else if(relax_cell) {
@@ -766,10 +779,12 @@ namespace samurai {
 
                                              const auto alpha_l_loc = local_field(ALPHA_l_INDEX);
                                              /* NOTE: Initial values of the internal energy (i.e. after hyperbolic operator) */
-                                             const auto [alpha_liq_loc, p_star] = pressure_equilibrium(alpha_l_loc*m_liq_loc/m_l_loc,
-                                                                                                       m_liq_loc, m_g_loc,
-                                                                                                       local_field(Mliq_Eliq_INDEX)/m_liq_loc,
-                                                                                                       local_field(Mg_Eg_INDEX)/m_g_loc);
+                                             [[maybe_unused]] const auto [alpha_liq_loc, p_star, p_g_star] =
+                                               pressure_equilibrium(alpha_l_loc*m_liq_loc/m_l_loc,
+                                                                    m_liq_loc, m_g_loc,
+                                                                    local_field(Mliq_Eliq_INDEX)/m_liq_loc,
+                                                                    local_field(Mg_Eg_INDEX)/m_g_loc,
+                                                                    static_cast<Number>(0.0));
                                                                                   // TODO: Add a check in case of zero volume fraction
                                              const auto alpha_l_new_loc = alpha_liq_loc*m_l_loc/m_liq_loc;
                                              alpha_l[cell]              = alpha_l_new_loc;
@@ -789,16 +804,18 @@ namespace samurai {
     return relaxation_step;
   }
 
-  // Compute the pressure equilibrium p_liq = p_g with the linearization method (Pelanti) for SG-EOS,
-  // with phase 1 = liquid (large + small scale) and phase 2 = gas.
-  // Return the liquid volume fraction and the pressure after relaxation
+  // Compute the state with p_liq - p_g = delta_p_target with the linearization method (Pelanti) for SG-EOS,
+  // with phase 1 = liquid (large + small scale) and phase 2 = gas (pressure equilibrium if delta_p_target = 0).
+  // Return the liquid volume fraction and the phasic pressures after relaxation
   //
   template<class Field>
   auto RelaxationOperator<Field>::pressure_equilibrium(const Number alpha_liq_loc,
                                                        const Number m_liq_loc,
                                                        const Number m_g_loc,
                                                        const Number e_liq_0_loc,
-                                                       const Number e_g_0_loc) const -> std::pair<Number, Number> {
+                                                       const Number e_g_0_loc,
+                                                       const Number delta_p_target) const
+                                                       -> std::tuple<Number, Number, Number> {
     const auto alpha_g_loc = static_cast<Number>(1.0) - alpha_liq_loc;
 
     // Compute initial values of the pressure
@@ -833,30 +850,42 @@ namespace samurai {
                      + (gamma_liq - static_cast<Number>(1.0))*pI_0;
     const auto C_g   = static_cast<Number>(2.0)*gamma_g*pi_infty_g
                      + (gamma_g - static_cast<Number>(1.0))*pI_0;
-    const auto b     = C_liq*alpha_g_loc + C_g*alpha_liq_loc
-                     - (static_cast<Number>(1.0) + gamma_g)*alpha_liq_loc*p_liq_loc
-                     - (static_cast<Number>(1.0) + gamma_liq)*alpha_g_loc*p_g_loc;
-    const auto d     = -(C_g*alpha_liq_loc*p_liq_loc + C_liq*alpha_g_loc*p_g_loc);
+    // The unknown is the interfacial pressure after relaxation p_I* = Y_liq*p_g* + Y_g*p_liq*,
+    // so that p_liq* = p_I* + dp_liq and p_g* = p_I* + dp_g, with dp_liq - dp_g = delta_p_target
+    const auto dp_liq = Y_liq_loc*delta_p_target;
+    const auto dp_g   = -(static_cast<Number>(1.0) - Y_liq_loc)*delta_p_target;
+    const auto b      = C_liq*alpha_g_loc + C_g*alpha_liq_loc
+                      - (static_cast<Number>(1.0) + gamma_g)*alpha_liq_loc*p_liq_loc
+                      - (static_cast<Number>(1.0) + gamma_liq)*alpha_g_loc*p_g_loc
+                      + dp_g*((static_cast<Number>(1.0) + gamma_liq) -
+                              (gamma_liq - static_cast<Number>(1.0))*alpha_liq_loc)
+                      + dp_liq*((static_cast<Number>(1.0) + gamma_g) -
+                                (gamma_g - static_cast<Number>(1.0))*alpha_g_loc);
+    const auto d      = -(C_g*alpha_liq_loc*p_liq_loc + C_liq*alpha_g_loc*p_g_loc)
+                      - dp_g*(alpha_liq_loc*(static_cast<Number>(2.0)*p_liq_loc + C_liq) - C_liq)
+                      - dp_liq*(alpha_g_loc*(static_cast<Number>(2.0)*p_g_loc + C_g) - C_g)
+                      + static_cast<Number>(2.0)*dp_liq*dp_g;
 
-    const auto p_star = (-b + std::sqrt(b*b - static_cast<Number>(4.0)*a*d))/
-                        (static_cast<Number>(2.0)*a);
+    const auto pI_star = (-b + std::sqrt(b*b - static_cast<Number>(4.0)*a*d))/
+                         (static_cast<Number>(2.0)*a);
 
     // Update the volume fraction using the computed pressure
     const auto alpha_liq_new_loc = alpha_liq_loc*
-                                   ((gamma_liq - static_cast<Number>(1.0))*p_star +
+                                   ((gamma_liq - static_cast<Number>(1.0))*pI_star +
                                     static_cast<Number>(2.0)*p_liq_loc + C_liq)/
-                                   ((gamma_liq + static_cast<Number>(1.0))*p_star + C_liq);
+                                   ((gamma_liq + static_cast<Number>(1.0))*pI_star + C_liq +
+                                    static_cast<Number>(2.0)*dp_liq);
     #ifdef DEBUG_RELAXATION
-      if(std::isnan(p_star) ||
+      if(std::isnan(pI_star) ||
          alpha_liq_new_loc < static_cast<Number>(0.0) ||
          alpha_liq_new_loc > static_cast<Number>(1.0)) {
         std::cerr << "p_liq = " << p_liq_loc << ", p_g = " << p_g_loc
-                  << ", p_star = " << p_star << ", alpha_liq = " << alpha_liq_new_loc << std::endl;
+                  << ", pI_star = " << pI_star << ", alpha_liq = " << alpha_liq_new_loc << std::endl;
         throw std::runtime_error("Non admissible state in the instantaneous pressure relaxation");
       }
     #endif
 
-    return {alpha_liq_new_loc, p_star};
+    return {alpha_liq_new_loc, pI_star + dp_liq, pI_star + dp_g};
   }
 
 } // end of namespace
