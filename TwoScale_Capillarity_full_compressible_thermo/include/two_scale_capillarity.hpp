@@ -1128,6 +1128,7 @@ void TwoScaleCapillarity<dim>::execute_postprocess(const Number time) {
                               // Compute gas density
                               const auto alpha_g_loc = static_cast<Number>(1.0) - alpha_liq_loc;
                               const auto rho_g_loc   = m_g_loc/alpha_g_loc; // TODO: Add a check in case of zero volume fraction
+                              aux_fields.rho_g[cell] = rho_g_loc;
 
                               // Compute gas pressure
                               const auto Y_g_loc   = static_cast<Number>(1.0) - Y_liq_loc;
