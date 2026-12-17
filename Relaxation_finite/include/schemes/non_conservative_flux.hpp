@@ -140,7 +140,7 @@ namespace samurai {
                                                  (pI_L*velI_L*alpha1_L + pI_R*velI_R*alpha1_R) -
                                                  static_cast<Number>(0.5)*
                                                  (pI_L*velI_L + pI_R*velI_R)*alpha1_R);
-    #elifdef CENTERED
+    #elif defined(CENTERED)
       F_minus(Indices::ALPHA1_INDEX) = velI_L*
                                        (static_cast<Number>(0.5)*
                                        (alpha1_L + alpha1_R));

@@ -116,8 +116,8 @@ int main(int argc, char* argv[]) {
                  "Relative tolerance Newton method in recomputing conserved variables from deltas")->capture_default_str()->group("Numerical parameters");
 
   // Mesh parameters
-  app.add_option("--min-level", sim_param.min_level, "Minimum level of the AMR")->capture_default_str()->group("Mesh parameter");
-  app.add_option("--max-level", sim_param.max_level, "Maximum level of the AMR")->capture_default_str()->group("Mesh parameter");
+  /*app.add_option("--min-level", sim_param.min_level, "Minimum level of the AMR")->capture_default_str()->group("Mesh parameter");
+  app.add_option("--max-level", sim_param.max_level, "Maximum level of the AMR")->capture_default_str()->group("Mesh parameter");*/
   app.add_option("--MR_param", sim_param.MR_param, "Multiresolution parameter")->capture_default_str()->group("Mesh parameter");
   app.add_option("--MR_regularity", sim_param.MR_regularity, "Multiresolution regularity")->capture_default_str()->group("Mesh parameter");
 

@@ -33,9 +33,9 @@ namespace fs = std::filesystem;
 
 #ifdef SULICIU_RELAXATION
   #include "schemes/Suliciu_scheme.hpp"
-#elifdef HLLC_FLUX
+#elif defined(HLLC_FLUX)
   #include "schemes/HLLC_flux_Daude.hpp"
-#elifdef RUSANOV_FLUX
+#elif defined(RUSANOV_FLUX)
   #include "schemes/Rusanov_flux.hpp"
   #include "schemes/non_conservative_flux.hpp"
 #endif
@@ -51,12 +51,11 @@ namespace fs = std::filesystem;
 template<std::size_t dim>
 class BN_Solver {
 public:
-  using Config    = samurai::MRConfig<dim>;
-  using mesh_type = samurai::MRMesh<Config>;
+  using Config    = samurai::mesh_config<dim>;
+  using mesh_type = decltype(samurai::mra::make_empty_mesh(Config()));
   using Field     = samurai::VectorField<mesh_type,
                                          double,
-                                         EquationData<dim>::NVARS,
-                                         false>;
+                                         EquationData<dim>::NVARS>;
   using Number    = samurai::Flux<Field>::Number;  // Define the shortcut for the arithmetic type
   using Indices   = samurai::Flux<Field>::Indices; // Shortcut for the indices storage
 
@@ -85,7 +84,7 @@ private:
   mesh_type mesh; // Variable to store the mesh
 
   using Field_Scalar = samurai::ScalarField<mesh_type, Number>;
-  using Field_Vect   = samurai::VectorField<mesh_type, Number, dim, false>;
+  using Field_Vect   = samurai::VectorField<mesh_type, Number, dim>;
 
   const Number t0; // Initial time of the simulation
   const Number Tf; // Final time of the simulation
@@ -104,10 +103,10 @@ private:
   #ifdef SULICIU_RELAXATION
     samurai::RelaxationFlux<Field> numerical_flux; // Function to compute the numerical flux
                                                    // (this is necessary to call 'make_flux')
-  #elifdef HLLC_FLUX
+  #elif defined(HLLC_FLUX)
     samurai::HLLCFlux<Field> numerical_flux; // Function to compute the numerical flux
                                              // (this is necessary to call 'make_flux')
-  #elifdef RUSANOV_FLUX
+  #elif defined(RUSANOV_FLUX)
     samurai::RusanovFlux<Field> numerical_flux_cons; // Function to compute the numerical flux for the conservative part
                                                      // (this is necessary to call 'make_flux')
 
@@ -190,9 +189,9 @@ BN_Solver<dim>::BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_
     numerical_flux(EOS_phase1, EOS_phase2,
                    sim_param.atol_Newton_Suliciu, sim_param.rtol_Newton_Suliciu,
                    sim_param.max_Newton_iters),
-  #elifdef HLLC_FLUX
+  #elif defined(HLLC_FLUX)
     numerical_flux(EOS_phase1, EOS_phase2),
-  #elifdef RUSANOV_FLUX
+  #elif defined(RUSANOV_FLUX)
     numerical_flux_cons(EOS_phase1, EOS_phase2),
     numerical_flux_non_cons(EOS_phase1, EOS_phase2),
   #endif
@@ -210,12 +209,17 @@ BN_Solver<dim>::BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_
       std::cout << std::endl;
     #endif
 
+    // Create empty mesh
+    auto config = Config().min_level(sim_param.min_level).max_level(sim_param.max_level).
+                           max_stencil_size(samurai::flux_stencil_size).periodic({false});
+    mesh = samurai::mra::make_empty_mesh(config);
+
     // Attach the fields to the mesh
     create_fields();
 
     // Initialize the fields
     if(sim_param.restart_file.empty()) {
-      mesh = {box, sim_param.min_level, sim_param.max_level, {{false}}};
+      mesh = samurai::mra::make_mesh(box, config);
       init_variables(Riemann_param);
     }
     else {
@@ -852,9 +856,9 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
   // Default output arguments
   #ifdef SULICIU_RELAXATION
     filename = "Relaxation_Suliciu";
-  #elifdef HLLC_FLUX
+  #elif defined(HLLC_FLUX)
     filename = "HLLC_Flux";
-  #elifdef RUSANOV_FLUX
+  #elif defined(RUSANOV_FLUX)
     filename = "Rusanov_Flux";
   #endif
 
@@ -869,9 +873,9 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
   #ifdef SULICIU_RELAXATION
     auto c = static_cast<Number>(0.0);
     auto Suliciu_flux = numerical_flux.make_flux(c);
-  #elifdef HLLC_FLUX
+  #elif defined(HLLC_FLUX)
     auto HLLC_flux = numerical_flux.make_flux();
-  #elifdef RUSANOV_FLUX
+  #elif defined(RUSANOV_FLUX)
     auto Rusanov_flux         = numerical_flux_cons.make_flux();
     auto NonConservative_flux = numerical_flux_non_cons.make_flux();
   #endif
@@ -948,13 +952,13 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
         Relaxation_Flux = Suliciu_flux(conserved_variables);
         dt = std::min(Tf - t, cfl*dx/c);
       }
-    #elifdef HLLC_FLUX
+    #elif defined(HLLC_FLUX)
       decltype(HLLC_flux(conserved_variables)) Discrete_Flux;
       try {
         Discrete_Flux = HLLC_flux(conserved_variables);
         dt = std::min(Tf - t, cfl*dx/get_max_lambda());
       }
-    #elifdef RUSANOV_FLUX
+    #elif defined(RUSANOV_FLUX)
       decltype(Rusanov_flux(conserved_variables)) Cons_Flux;
       decltype(NonConservative_flux(conserved_variables)) NonCons_Flux;
       try {
@@ -990,12 +994,12 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
       conserved_variables_np1 = conserved_variables
                               - dt*Relaxation_Flux
                               + dt*gravity(conserved_variables);
-    #elifdef HLLC_FLUX
+    #elif defined(HLLC_FLUX)
       conserved_variables_np1.resize();
       conserved_variables_np1 = conserved_variables
                               - dt*Discrete_Flux
                               + dt*gravity(conserved_variables);
-    #elifdef RUSANOV_FLUX
+    #elif defined(RUSANOV_FLUX)
       conserved_variables_np1.resize();
       conserved_variables_np1 = conserved_variables
                               - dt*Cons_Flux - dt*NonCons_Flux
