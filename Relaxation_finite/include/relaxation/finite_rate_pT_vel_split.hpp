@@ -267,6 +267,12 @@ namespace samurai {
 
                                               m2E2_loc = rhoE_0 - m1E1_loc;
 
+                                              // Store the total energies after the velocity update, so that
+                                              // the coefficients of the pressure-temperature relaxation
+                                              // are computed on the same state employed for delta_p0 and delta_T0
+                                              local_conserved_variables(Indices::ALPHA1_RHO1_E1_INDEX) = m1E1_loc;
+                                              local_conserved_variables(Indices::ALPHA2_RHO2_E2_INDEX) = m2E2_loc;
+
                                               // Solve the system for delta_p and delta_T
                                               // Compute the auxiliary fields to initialize delta_p and delta_T
                                               auto rho1_loc = m1_loc/alpha1_loc;
