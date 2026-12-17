@@ -34,7 +34,7 @@ namespace samurai {
     relaxation_step.set_scheme_function([&](samurai::SchemeValue<cfg>& local_conserved_variables,
                                             const auto& cell, const auto& field)
                                             {
-                                              local_conserved_variables.fill(0.0);
+                                              local_conserved_variables = field[cell];
                                             });
 
     return relaxation_step;

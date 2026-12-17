@@ -357,7 +357,10 @@ namespace samurai {
                                                        rhoe_0;
                                               };
 
-                                              p2_loc = Math::bisection(g_p, -EOS_phase2.get_pi_infty() + static_cast<Number>(1e-6), static_cast<Number>(1e20));
+                                              p2_loc = Math::bisection(g_p,
+                                                                       std::max(-EOS_phase2.get_pi_infty(),
+                                                                                -EOS_phase1.get_pi_infty() - delta_p) + static_cast<Number>(1e-6),
+                                                                       static_cast<Number>(1e20));
                                               T2_loc = solve_T2_from_f1(p2_loc);
 
                                               // Once pressure and temperature have been updated, finalize the update
