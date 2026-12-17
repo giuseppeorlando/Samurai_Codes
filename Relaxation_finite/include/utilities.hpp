@@ -147,4 +147,67 @@ namespace Math {
                              const T b) {
     return b*a;
   }
+
+
+  // Bisection method
+  //
+  template<typename Func, typename T = double>
+  T bisection(Func f,
+              T a,
+              T b,
+              T tol = static_cast<T>(1e-2),
+              std::size_t max_iter = 100000) {
+    auto fa = f(a);
+    auto fb = f(b);
+
+    // Sanity checks
+    if(std::isnan(fa) || std::isnan(fb)) {
+      throw std::runtime_error("Bisection: NaN at interval endpoints");
+    }
+
+    if(fa * fb > static_cast<T>(0.0)) {
+      std::cout << "a = " << a << std::endl;
+      std::cout << "f(a) = " << fa << std::endl;
+      std::cout << "b = " << b << std::endl;
+      std::cout << "f(b) = " << fb << std::endl;
+      throw std::runtime_error("Bisection: f(a) and f(b) must have opposite signs");
+    }
+
+    auto c = a;
+
+    for(std::size_t iter = 0; iter < max_iter; ++iter) {
+      c = static_cast<T>(0.5)*(a + b);
+
+      auto fc = f(c);
+
+      if(std::isnan(fc)) {
+        throw std::runtime_error("Bisection: NaN inside interval");
+      }
+
+      // stopping criteria
+      if(std::abs(fc) < tol || static_cast<T>(0.5)*std::abs(b - a) < tol) {
+        return c;
+      }
+
+      // update interval
+      if(fa*fc < static_cast<T>(0.0)) {
+        b  = c;
+        fb = fc;
+      }
+      else {
+        a  = c;
+        fa = fc;
+      }
+
+      if(iter > 10000) {
+        std::cout << "Iter = " << iter << std::endl;
+        std::cout << "p2 = " << c << std::endl;
+        std::cout << "fc = " << fc << std::endl;
+        std::cout << "fa = " << fa << std::endl;
+        std::cout << "fb = " << fb << std::endl;
+      }
+    }
+
+    throw std::runtime_error("Bisection method not converged");
+  }
 }
