@@ -152,7 +152,7 @@ namespace samurai {
                       // TODO: Add treatment for vanishing volume fraction
     const auto a_Tp = -p_relax_coeff*((pI_relax - rho1_loc*rho1_loc*Gamma1)*inv_m1_loc/cv1 +
                                       (pI_relax - rho2_loc*rho2_loc*Gamma2)*inv_m2_loc/cv2);
-    const auto a_TT = -T_relax_coeff*(inv_m1_loc*cv1 + inv_m2_loc*cv2);
+    const auto a_TT = -T_relax_coeff*(inv_m1_loc/cv1 + inv_m2_loc/cv2);
                       // TODO: Add treatment for vanishing volume fraction
 
     A[0][0] = static_cast<Number>(1.0) - dt*a_pp;
