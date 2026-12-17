@@ -10,17 +10,17 @@
 
 namespace samurai {
   /**
-    * Implementation of a instantaneous velocity relaxation operator
-    */
+   * Implementation of a instantaneous velocity relaxation operator
+   */
   template<class Field>
   class RelaxationDummyOperator: public Source<Field> {
   public:
-    using cfg = Source<Field>::cfg;     /*--- Shortcut to specify the type of configuration
-                                              for the cell-based scheme (nonlinear in this case) ---*/
+    using cfg = Source<Field>::cfg;     // Shortcut to specify the type of configuration
+                                        // for the cell-based scheme (nonlinear in this case)
 
-    RelaxationDummyOperator() = default; /*--- Default constructor ---*/
+    RelaxationDummyOperator() = default; // Default constructor
 
-    virtual decltype(make_cell_based_scheme<cfg>()) make_relaxation() override; /*--- Compute the relaxation ---*/
+    virtual decltype(make_cell_based_scheme<cfg>()) make_relaxation() override; // Compute the relaxation
   };
 
   // Implement the contribution of the relaxation operator.
@@ -30,7 +30,7 @@ namespace samurai {
   RelaxationDummyOperator<Field>::make_relaxation() {
     auto relaxation_step = samurai::make_cell_based_scheme<cfg>();
 
-    /*--- Dummy relaxation (do nothing) ---*/
+    // Dummy relaxation (do nothing)
     relaxation_step.set_scheme_function([&](samurai::SchemeValue<cfg>& local_conserved_variables,
                                             const auto& cell, const auto& field)
                                             {

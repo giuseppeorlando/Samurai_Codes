@@ -16,21 +16,21 @@ namespace samurai {
   using Math::operator*;
 
   /**
-    * Implementation of a HLLC flux for the BN model following Lochon et al., JCP, 2016.
-    */
+   * Implementation of a HLLC flux for the BN model following Lochon et al., JCP, 2016.
+   */
   template<class Field>
   class HLLCFlux: public Flux<Field> {
   public:
-    using Indices = Flux<Field>::Indices; /*--- Shortcut for the indices storage ---*/
-    using Number  = Flux<Field>::Number;  /*--- Define the shortcut for the arithmetic type ---*/
-    using cfg     = Flux<Field>::cfg;     /*--- Shortcut to specify the type of configuration
-                                                for the flux (nonlinear in this case) ---*/
+    using Indices = Flux<Field>::Indices; // Shortcut for the indices storage
+    using Number  = Flux<Field>::Number;  // Define the shortcut for the arithmetic type
+    using cfg     = Flux<Field>::cfg;     // Shortcut to specify the type of configuration
+                                          // for the flux (nonlinear in this case)
 
     HLLCFlux(const EOS<Number>& EOS_phase1_,
-             const EOS<Number>& EOS_phase2_); /*--- Constructor which accepts in input
-                                                    the equations of state of the two phases ---*/
+             const EOS<Number>& EOS_phase2_); // Constructor which accepts in input
+                                              // the equations of state of the two phases
 
-    auto make_flux(); /*--- Compute the flux over all the faces and directions ---*/
+    auto make_flux(); // Compute the flux over all the faces and directions
 
   private:
     void compute_p_star(const Number alpha1_L, const Number alpha1_R,
@@ -41,13 +41,14 @@ namespace samurai {
                         const Number p2_L, const Number p2_R,
                         const Number inv_c1_tilde_L, const Number inv_c1_tilde_R,
                         const Number inv_c2_tilde_L, const Number inv_c2_tilde_R,
-                        Number& p1_star_L, Number& p1_star_R, Number& p2_star) const; /*--- Compute p_star (approximate contact assumption) ---*/
+                        Number& p1_star_L, Number& p1_star_R, Number& p2_star) const;
+                        // Compute p_star (approximate contact assumption)
 
     auto compute_middle_state(const auto& q,
                               const Number S,
                               const Number S_star,
                               const std::size_t curr_d,
-                              const unsigned phase_idx) const; /*--- Compute the middle state ---*/
+                              const unsigned phase_idx) const; // Compute the middle state
 
     auto compute_approximate_contact(const auto& q2_L,
                                      const auto& q2_R,
@@ -58,13 +59,13 @@ namespace samurai {
                                      const Number S2_R,
                                      const Number S1_star,
                                      const Number S2_star,
-                                     const std::size_t curr_d) const; /*--- Compute the approxiamte contact state ---*/
+                                     const std::size_t curr_d) const; // Compute the approximate contact state
 
     void compute_discrete_flux(const FluxValue<cfg>& qL,
                                const FluxValue<cfg>& qR,
                                const std::size_t curr_d,
                                FluxValue<cfg>& F_minus,
-                               FluxValue<cfg>& F_plus); /*--- HLLC flux along direction curr_d ---*/
+                               FluxValue<cfg>& F_plus); // HLLC flux along direction curr_d
   };
 
   // Constructor derived from base class
@@ -75,7 +76,7 @@ namespace samurai {
     Flux<Field>(EOS_phase1_, EOS_phase2_) {}
 
 
-  // Implement the auxiliary routine that computes the middle state
+  // Implement the auxiliary routine that computes the middle pressure
   //
   template<class Field>
   void HLLCFlux<Field>::compute_p_star(const Number alpha1_L, const Number alpha1_R,
@@ -87,14 +88,14 @@ namespace samurai {
                                        const Number inv_c1_tilde_L, const Number inv_c1_tilde_R,
                                        const Number inv_c2_tilde_L, const Number inv_c2_tilde_R,
                                        Number& p1_star_L, Number& p1_star_R, Number& p2_star) const {
-    /*--- Compute the right-hand sides ---*/
+    // Compute the right-hand sides
     const auto rhs_p2_star = p1_L*inv_c1_tilde_L - vel1_L_d
                            - p1_R*inv_c1_tilde_R + vel1_R_d;
 
     const auto rhs_p1_star_L = alpha2_L*(p2_L*inv_c2_tilde_L - vel2_L_d - p1_L*inv_c1_tilde_L + vel1_L_d)
                              - alpha2_R*(p2_R*inv_c2_tilde_R - vel2_R_d - p1_R*inv_c1_tilde_R + vel1_R_d);
 
-    /*--- Compute the determinant of the auxiliary matrices for Cramer's rule ---*/
+    // Compute the determinant of the auxiliary matrices for Cramer's rule
     const auto a12 = inv_c1_tilde_L;
     const auto a13 = -inv_c1_tilde_R;
 
@@ -106,7 +107,7 @@ namespace samurai {
     const auto a32 = alpha1_L;
     const auto a33 = -alpha1_R;
 
-    /*--- Compute the determinant of the matrix ---*/
+    // Compute the determinant of the matrix
     const auto det_A     = a12*(a23*a31 - a21*a33) + a13*(a21*a32 - a22*a31);
     const auto inv_det_A = static_cast<Number>(1.0)/det_A;
 
@@ -114,7 +115,7 @@ namespace samurai {
     const auto det_A2 = rhs_p2_star*(a23*a31 - a21*a33) - rhs_p1_star_L*a13*a31;
     const auto det_A3 = rhs_p2_star*(a21*a32 - a22*a31) + rhs_p1_star_L*a12*a31;
 
-    /*--- Result obtained through Cramer's rule ---*/
+    // Result obtained through Cramer's rule
     p2_star   = det_A1*inv_det_A;
     p1_star_L = det_A2*inv_det_A;
     p1_star_R = det_A3*inv_det_A;
@@ -128,19 +129,19 @@ namespace samurai {
                                              const Number S_star,
                                              const std::size_t curr_d,
                                              const unsigned phase_idx) const {
-    /*--- Pre-fetch variables that will be used several times so as to exploit possible vectorization.
-          Same considerations of 'evaluate_phasic_continuous_flux' ---*/
+    // Pre-fetch variables that will be used several times so as to exploit possible vectorization.
+    // Same considerations of 'evaluate_phasic_continuous_flux'
     const auto alphak = q.front();
     const auto mk     = q[1];
     const auto mkEk   = q.back();
 
-    /*--- Compute density, velocity (along the dimension) and internal energy ---*/
-    const auto rhok   = mk/alphak; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto inv_mk = static_cast<Number>(1.0)/mk; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto ek           = mkEk*inv_mk; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    // Compute density, velocity (along the dimension) and internal energy
+    const auto rhok   = mk/alphak; // TODO: Add treatment for vanishing volume fraction
+    const auto inv_mk = static_cast<Number>(1.0)/mk; // TODO: Add treatment for vanishing volume fraction
+    auto ek           = mkEk*inv_mk; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
       ek -= static_cast<Number>(0.5)*
-            ((q[d + 2]*inv_mk)*(q[d + 2]*inv_mk)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+            ((q[d + 2]*inv_mk)*(q[d + 2]*inv_mk)); // TODO: Add treatment for vanishing volume fraction
     }
     Number pk;
     if(phase_idx == 1) {
@@ -153,9 +154,9 @@ namespace samurai {
       std::cerr << "Unknown phasic index. Exiting..." << std::endl;
       exit(1);
     }
-    const auto velk_d = q[curr_d + 2]*inv_mk; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto velk_d = q[curr_d + 2]*inv_mk; // TODO: Add treatment for vanishing volume fraction
 
-    /*--- Compute the corresponding middle state ---*/
+    // Compute the corresponding middle state
     std::array<Number, Field::dim + 2> res;
 
     const auto mk_star = mk*((S - velk_d)/(S - S_star));
@@ -190,14 +191,14 @@ namespace samurai {
       const auto alpha2_M = q2_R.front();
 
       const auto rho2_L      = q2_L[1]/q2_L.front();
-      const auto vel2_L_d    = q2_L[curr_d + 2]/q2_L[1]; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      const auto vel2_L_d    = q2_L[curr_d + 2]/q2_L[1]; // TODO: Add treatment for vanishing volume fraction
       const auto rho2_star_M = rho2_L*((S2_L - vel2_L_d)/(S2_L - S2_star));;
 
       const auto m2_star_M = alpha2_M*rho2_star_M;
 
       const auto vel2_star_M_d = vel2_star_R_d;
 
-      const auto inv_m2_R = static_cast<Number>(1.0)/q2_R[1]; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      const auto inv_m2_R = static_cast<Number>(1.0)/q2_R[1]; // TODO: Add treatment for vanishing volume fraction
 
       res.front() = m2_star_M;
       res[curr_d + 1] = m2_star_M*vel2_star_M_d;
@@ -217,14 +218,14 @@ namespace samurai {
       const auto alpha2_M = q2_L.front();
 
       const auto rho2_R      = q2_R[1]/q2_R.front();
-      const auto vel2_R_d    = q2_R[curr_d + 2]/q2_R[1]; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      const auto vel2_R_d    = q2_R[curr_d + 2]/q2_R[1]; // TODO: Add treatment for vanishing volume fraction
       const auto rho2_star_M = rho2_R*((S2_R - vel2_R_d)/(S2_R - S2_star));;
 
       const auto m2_star_M = alpha2_M*rho2_star_M;
 
       const auto vel2_star_M_d = vel2_star_L_d;
 
-      const auto inv_m2_L = static_cast<Number>(1.0)/q2_L[1]; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      const auto inv_m2_L = static_cast<Number>(1.0)/q2_L[1]; // TODO: Add treatment for vanishing volume fraction
 
       res.front() = m2_star_M;
       res[curr_d + 1] = m2_star_M*vel2_star_M_d;
@@ -252,7 +253,7 @@ namespace samurai {
                                               std::size_t curr_d,
                                               FluxValue<cfg>& F_minus,
                                               FluxValue<cfg>& F_plus) {
-    /*--- Left state ---*/
+    // Left state
     // Pre-fetch variables that will be used several times so as to exploit possible vectorization
     // (as well as to enhance readability)
     const auto alpha1_L = qL(Indices::ALPHA1_INDEX);
@@ -298,14 +299,15 @@ namespace samurai {
     #endif
 
     // Phase 1
-    const auto inv_m1_L = static_cast<Number>(1.0)/m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel1_L_d = qL(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho1_L   = m1_L/alpha1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e1_L           = m1E1_L*inv_m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m1_L = static_cast<Number>(1.0)/m1_L; // TODO: Add treatment for vanishing volume fraction
+    const auto vel1_L_d = qL(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_L;
+                          // TODO: Add treatment for vanishing volume fraction
+    const auto rho1_L   = m1_L/alpha1_L; // TODO: Add treatment for vanishing volume fraction
+    auto e1_L           = m1E1_L*inv_m1_L; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e1_L -= static_cast<Number>(0.5)*
               ((qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)*
-               (qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p1_L = this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
     const auto c1_L = this->EOS_phase1.c_value_RhoP(rho1_L, p1_L);
@@ -320,15 +322,16 @@ namespace samurai {
     #endif
 
     // Phase 2
-    const auto inv_m2_L = static_cast<Number>(1.0)/m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel2_L_d = qL(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m2_L = static_cast<Number>(1.0)/m2_L; // TODO: Add treatment for vanishing volume fraction
+    const auto vel2_L_d = qL(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_L;
+                          // TODO: Add treatment for vanishing volume fraction
     const auto alpha2_L = static_cast<Number>(1.0) - alpha1_L;
-    const auto rho2_L   = m2_L/alpha2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e2_L           = m2E2_L*inv_m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto rho2_L   = m2_L/alpha2_L; // TODO: Add treatment for vanishing volume fraction
+    auto e2_L           = m2E2_L*inv_m2_L; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e2_L -= static_cast<Number>(0.5)*
               ((qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)*
-               (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p2_L = this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
     const auto c2_L = this->EOS_phase2.c_value_RhoP(rho2_L, p2_L);
@@ -342,7 +345,7 @@ namespace samurai {
       }
     #endif
 
-    /*--- Right state ---*/
+    // Right state
     // Pre-fetch variables that will be used several times so as to exploit possible vectorization
     // (as well as to enhance readability)
     const auto alpha1_R = qR(Indices::ALPHA1_INDEX);
@@ -388,14 +391,15 @@ namespace samurai {
     #endif
 
     // Phase 1
-    const auto inv_m1_R = static_cast<Number>(1.0)/m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel1_R_d = qR(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho1_R   = m1_R/alpha1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e1_R           = m1E1_R*inv_m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m1_R = static_cast<Number>(1.0)/m1_R; // TODO: Add treatment for vanishing volume fraction
+    const auto vel1_R_d = qR(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_R;
+                          // TODO: Add treatment for vanishing volume fraction
+    const auto rho1_R   = m1_R/alpha1_R; // TODO: Add treatment for vanishing volume fraction
+    auto e1_R           = m1E1_R*inv_m1_R; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e1_R -= static_cast<Number>(0.5)*
               ((qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)*
-               (qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p1_R = this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
     const auto c1_R = this->EOS_phase1.c_value_RhoP(rho1_R, p1_R);
@@ -410,15 +414,16 @@ namespace samurai {
     #endif
 
     // Phase 2
-    const auto inv_m2_R = static_cast<Number>(1.0)/m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel2_R_d = qR(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m2_R = static_cast<Number>(1.0)/m2_R; // TODO: Add treatment for vanishing volume fraction
+    const auto vel2_R_d = qR(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_R;
+                          // TODO: Add treatment for vanishing volume fraction
     const auto alpha2_R = static_cast<Number>(1.0) - alpha1_R;
-    const auto rho2_R   = m2_R/alpha2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e2_R           = m2E2_R*inv_m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto rho2_R   = m2_R/alpha2_R; // TODO: Add treatment for vanishing volume fraction
+    auto e2_R           = m2E2_R*inv_m2_R; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e2_R -= static_cast<Number>(0.5)*
               ((qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)*
-               (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p2_R = this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
     const auto c2_R = this->EOS_phase2.c_value_RhoP(rho2_R, p2_R);
@@ -432,7 +437,7 @@ namespace samurai {
       }
     #endif
 
-    /*--- Compute speeds of wave propagation ---*/
+    // Compute speeds of wave propagation
     const auto S1_L = std::min(vel1_L_d - c1_L, vel1_R_d - c1_R);
     const auto S1_R = std::max(vel1_L_d + c1_L, vel1_R_d + c1_R);
     const auto S2_L = std::min(vel2_L_d - c2_L, vel2_R_d - c2_R);
@@ -469,7 +474,7 @@ namespace samurai {
       S2_star = vel2_star_L_d;
     }
 
-    /*--- Compute the flux for the conservative part ---*/
+    // Compute the flux for the conservative part
     // "Extract" the relevant variables for phase 1 and phase 2, respectively
     std::array<Number, Field::dim + 3> q1_L,
                                        q1_R,
@@ -646,7 +651,7 @@ namespace samurai {
   auto HLLCFlux<Field>::make_flux() {
     FluxDefinition<cfg> HLLC_flux;
 
-    /*--- Perform the loop over each dimension to compute the flux contribution ---*/
+    // Perform the loop over each dimension to compute the flux contribution
     static_for<0, Field::dim>::apply(
       [&](auto integral_constant_d)
          {

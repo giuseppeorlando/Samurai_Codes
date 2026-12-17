@@ -10,17 +10,17 @@
 
 namespace samurai {
   /**
-    * Implementation of a finite rate for pressure and temperature (instantaneous velocity)
-    */
+   * Implementation of a finite rate for pressure and temperature (instantaneous velocity)
+   */
   template<class Field>
   class FiniteRatePresTemp: public Source<Field> {
   public:
-    using Indices = Source<Field>::Indices; /*--- Shortcut for the indices storage ---*/
-    using Number  = Source<Field>::Number;  /*--- Shortcut for the arithmetic type ---*/
-    using cfg     = Source<Field>::cfg;     /*--- Shortcut to specify the type of configuration
-                                                  for the cell-based scheme (nonlinear in this case) ---*/
+    using Indices = Source<Field>::Indices; // Shortcut for the indices storage
+    using Number  = Source<Field>::Number;  // Shortcut for the arithmetic type
+    using cfg     = Source<Field>::cfg;     // Shortcut to specify the type of configuration
+                                            // for the cell-based scheme (nonlinear in this case)
 
-    FiniteRatePresTemp() = default; /*--- Default constructor (not useful here) ---*/
+    FiniteRatePresTemp() = default; // Default constructor (not useful here)
 
     FiniteRatePresTemp(const SG_EOS<Number>& EOS_phase1_,
                        const SG_EOS<Number>& EOS_phase2_,
@@ -28,26 +28,28 @@ namespace samurai {
                        const Number rtol_Newton_relaxation_ = static_cast<Number>(1e-10),
                        const std::size_t max_Newton_iters_ = static_cast<std::size_t>(60),
                        const Number tau_p_ = static_cast<Number>(1e10),
-                       const Number tau_T_ = static_cast<Number>(1e10)); /*--- Class constructor (EOS of the two phases and tolerances needed here) ---*/
+                       const Number tau_T_ = static_cast<Number>(1e10));
+                                             // Class constructor (EOS of the two phases and tolerances needed here)
 
-    virtual decltype(make_cell_based_scheme<cfg>()) make_relaxation() override; /*--- Compute the relaxation ---*/
+    virtual decltype(make_cell_based_scheme<cfg>()) make_relaxation() override; // Compute the relaxation
 
   private:
-    const SG_EOS<Number>& EOS_phase1; /*--- EOS phase 1 ---*/
-    const SG_EOS<Number>& EOS_phase2; /*--- EOS phase 2 ---*/
+    const SG_EOS<Number>& EOS_phase1; // EOS phase 1
+    const SG_EOS<Number>& EOS_phase2; // EOS phase 2
 
-    Number      atol_Newton_relaxation; /*--- Absolute tolerance for the Newton method that reupdates the variables ---*/
-    Number      rtol_Newton_relaxation; /*--- Relative tolerance for the Newton method that reupdates the variables ---*/
-    std::size_t max_Newton_iters;       /*--- Maximum number of iteration of Newton method that reupdates the variables ---*/
+    Number      atol_Newton_relaxation; // Absolute tolerance for the Newton method that reupdates the variables
+    Number      rtol_Newton_relaxation; // Relative tolerance for the Newton method that reupdates the variables
+    std::size_t max_Newton_iters;       // Maximum number of iteration of Newton method that reupdates the variables
 
-    Number tau_p; /*--- Relaxation parameter for the pressure ---*/
-    Number tau_T; /*--- Relaxation parameter for the temperature ---*/
+    Number tau_p; // Relaxation parameter for the pressure
+    Number tau_T; // Relaxation parameter for the temperature
 
-    using Matrix_Relaxation = std::array<std::array<Number, 2>, 2>; /*--- Matrix for coupled pressure-temperature relaxation ---*/
+    using Matrix_Relaxation = std::array<std::array<Number, 2>, 2>;
+                              // Matrix for coupled pressure-temperature relaxation
 
     template<typename State>
     void compute_coefficients_relaxation(const State& q,
-                                         Matrix_Relaxation& A); /*--- Compute the coefficients for the relaxation ---*/
+                                         Matrix_Relaxation& A); // Compute the coefficients for the relaxation
   };
 
   // Class constructor in order to be able to work with the equation of state
@@ -73,22 +75,24 @@ namespace samurai {
   template<typename State>
   void FiniteRatePresTemp<Field>::compute_coefficients_relaxation(const State& q,
                                                                   Matrix_Relaxation& A) {
-    /*--- Pre-fetch variables that will be used several times so as to exploit (possible) vectorization
-          as well as to enhance readability ---*/
+    // Pre-fetch variables that will be used several times so as to exploit (possible) vectorization
+    // as well as to enhance readability
     const auto alpha1_loc = q(Indices::ALPHA1_INDEX);
     const auto m1_loc     = q(Indices::ALPHA1_RHO1_INDEX);
     const auto m1E1_loc   = q(Indices::ALPHA1_RHO1_E1_INDEX);
     const auto m2_loc     = q(Indices::ALPHA2_RHO2_INDEX);
     const auto m2E2_loc   = q(Indices::ALPHA2_RHO2_E2_INDEX);
 
-    /*--- Compute auxiliary variables for phase 1 ---*/
-    const auto inv_alpha1_loc = static_cast<Number>(1.0)/alpha1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho1_loc       = m1_loc*inv_alpha1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    // Compute auxiliary variables for phase 1
+    const auto inv_alpha1_loc = static_cast<Number>(1.0)/alpha1_loc;
+                                // TODO: Add treatment for vanishing volume fraction
+    const auto rho1_loc       = m1_loc*inv_alpha1_loc; // TODO: Add treatment for vanishing volume fraction
     std::array<Number, Field::dim> vel1_loc;
-    const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e1_loc           = m1E1_loc*inv_m1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc; // TODO: Add treatment for vanishing volume fraction
+    auto e1_loc           = m1E1_loc*inv_m1_loc; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
-      vel1_loc[d] = q(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      vel1_loc[d] = q(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
+                    // TODO: Add treatment for vanishing volume fraction
       e1_loc -= static_cast<Number>(0.5)*vel1_loc[d]*vel1_loc[d];
     }
     const auto p1_loc = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
@@ -98,15 +102,17 @@ namespace samurai {
     const auto cv1    = EOS_phase1.de_dT_rho(T1_loc, rho1_loc);
     const auto Gamma1 = EOS_phase1.de_drho_T(rho1_loc, T1_loc);
 
-    /*--- Compute auxiliary variables for phase 2 ---*/
+    // Compute auxiliary variables for phase 2
     const auto alpha2_loc     = static_cast<Number>(1.0) - alpha1_loc;
-    const auto inv_alpha2_loc = static_cast<Number>(1.0)/alpha2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho2_loc       = m2_loc*inv_alpha2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_alpha2_loc = static_cast<Number>(1.0)/alpha2_loc;
+                                // TODO: Add treatment for vanishing volume fraction
+    const auto rho2_loc       = m2_loc*inv_alpha2_loc; // TODO: Add treatment for vanishing volume fraction
     std::array<Number, Field::dim> vel2_loc;
-    const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    auto e2_loc           = m2E2_loc*inv_m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc; // TODO: Add treatment for vanishing volume fraction
+    auto e2_loc           = m2E2_loc*inv_m2_loc; // TODO: Add treatment for vanishing volume fraction
     for(std::size_t d = 0; d < Field::dim; ++d) {
-      vel2_loc[d] = q(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+      vel2_loc[d] = q(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_loc;
+                    // TODO: Add treatment for vanishing volume fraction
       e2_loc -= static_cast<Number>(0.5)*vel2_loc[d]*vel2_loc[d];
     }
     const auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
@@ -116,21 +122,22 @@ namespace samurai {
     const auto cv2    = EOS_phase2.de_dT_rho(T2_loc, rho2_loc);
     const auto Gamma2 = EOS_phase2.de_drho_T(rho2_loc, T2_loc);
 
-    /*--- uI = beta*u1 + (1 - beta)*u2
-          pI = chi*p1 + (1 - chi)*p2 ---*/
+    // uI = beta*u1 + (1 - beta)*u2
+    // pI = chi*p1 + (1 - chi)*p2
     auto beta = static_cast<Number>(1.0);
     auto chi  = (static_cast<Number>(1.0) - beta)*T2_loc/
                 ((static_cast<Number>(1.0) - beta)*T2_loc + beta*T1_loc);
     auto pI_relax = chi*p1_loc
                   + (static_cast<Number>(1.0) - chi)*p2_loc;
-    /*--- TODO: Possibly change, a priori this is not necessarily the same of the convective operator, even though
-                substituting uI \cdot grad\alpha we get d\alpha/dt... ---*/
+    // TODO: Possibly change, a priori this is not necessarily the same of the convective operator, even though
+    //       substituting uI \cdot grad\alpha we get d\alpha/dt...
 
-    /*--- Compute the coefficients ---*/
+    // Compute the coefficients
     const auto dt = this->get_dt();
 
     const auto p_ref_loc     = rho1_loc*c1_loc*c1_loc*inv_alpha1_loc
-                             + rho2_loc*c2_loc*c2_loc*inv_alpha2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                             + rho2_loc*c2_loc*c2_loc*inv_alpha2_loc;
+                             // TODO: Add treatment for vanishing volume fraction
     const auto p_relax_coeff = static_cast<Number>(1.0)/(tau_p*p_ref_loc);
     const auto T_relax_coeff = (m1_loc*cv1*m2_loc*cv2)/
                                (tau_T*(m1_loc*cv1 + m2_loc*cv2));
@@ -139,11 +146,13 @@ namespace samurai {
                                       rho2_loc*c2_loc*c2_loc*inv_alpha2_loc +
                                       ((chi - static_cast<Number>(1.0))*inv_m1_loc/kappa1 +
                                        chi*inv_m2_loc/kappa2)*
-                                      (p1_loc - p2_loc)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto a_pT = -T_relax_coeff*(inv_m1_loc/kappa1 + inv_m2_loc/kappa2); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                      (p1_loc - p2_loc)); // TODO: Add treatment for vanishing volume fraction
+    const auto a_pT = -T_relax_coeff*(inv_m1_loc/kappa1 + inv_m2_loc/kappa2);
+                      // TODO: Add treatment for vanishing volume fraction
     const auto a_Tp = -p_relax_coeff*((pI_relax - rho1_loc*rho1_loc*Gamma1)*inv_m1_loc/cv1 +
                                       (pI_relax - rho2_loc*rho2_loc*Gamma2)*inv_m2_loc/cv2);
-    const auto a_TT = -T_relax_coeff*(inv_m1_loc*cv1 + inv_m2_loc*cv2); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto a_TT = -T_relax_coeff*(inv_m1_loc*cv1 + inv_m2_loc*cv2);
+                      // TODO: Add treatment for vanishing volume fraction
 
     A[0][0] = static_cast<Number>(1.0) - dt*a_pp;
     A[0][1] = -dt*a_pT;
@@ -159,8 +168,8 @@ namespace samurai {
     auto relaxation_step = samurai::make_cell_based_scheme<cfg>();
     relaxation_step.set_name(this->get_source_name());
 
-    /*--- Perform instantaneous velocity relaxation and then
-          coupled finite-rate pressure and temperature ---*/
+    // Perform instantaneous velocity relaxation and then
+    // coupled finite-rate pressure and temperature
     relaxation_step.set_scheme_function([&](samurai::SchemeValue<cfg>& local_conserved_variables,
                                             const auto& cell, const auto& field)
                                             {
@@ -172,10 +181,12 @@ namespace samurai {
 
                                               Matrix_Relaxation A_relax; // Matrix associated to the relaxation
 
-                                              Matrix_Relaxation Jac_update; // Matrix associated to the Jacobian of the Newton method
-                                                                            // to update consered variables
+                                              Matrix_Relaxation Jac_update;
+                                              // Matrix associated to the Jacobian of the Newton method
+                                              // to update conserved variables
 
-                                              // Pre-fetch several variables that will be used several times so as to exploit (possible) vectorization
+                                              // Pre-fetch several variables that will be used several times
+                                              // so as to exploit (possible) vectorization
                                               // as well as to enhance readability
                                               auto alpha1_loc   = local_conserved_variables(Indices::ALPHA1_INDEX);
                                               const auto m1_loc = local_conserved_variables(Indices::ALPHA1_RHO1_INDEX);
@@ -184,24 +195,28 @@ namespace samurai {
                                               auto m2E2_loc     = local_conserved_variables(Indices::ALPHA2_RHO2_E2_INDEX);
 
                                               // Instantaneous velocity update
-                                              /*--- Save phasic velocities and initial specific internal energy of phase 1 for the total energy update ---*/
+                                              // Save phasic velocities and initial specific internal energy of phase 1
+                                              // for the total energy update
                                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                                      /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                                      // TODO: Add treatment for vanishing volume
+                                                                      // fraction
                                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                                      /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                                      // TODO: Add treatment for vanishing volume
+                                                                      // fraction
                                               auto e1_0             = m1E1_loc*inv_m1_loc;
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 vel1_loc[d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
-                                                              /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                              // TODO: Add treatment for vanishing volume fraction
                                                 vel2_loc[d] = local_conserved_variables(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_loc;
-                                                              /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                              // TODO: Add treatment for vanishing volume fraction
 
                                                 e1_0 -= static_cast<Number>(0.5)*vel1_loc[d]*vel1_loc[d];
                                               }
 
-                                              /*--- Compute constant quantities
-                                                    (mixture density, (specific) total energy, mass fractions, 'mixture' velocity)
-                                                    for the updates ---*/
+                                              // Compute constant quantities
+                                              // (mixture density, (specific) total energy, mass fractions,
+                                              // 'mixture' velocity)
+                                              // for the updates
                                               const auto rho_0     = m1_loc + m2_loc;
                                               const auto inv_rho_0 = static_cast<Number>(1.0)/rho_0;
                                               const auto Y1_0      = m1_loc*inv_rho_0;
@@ -213,14 +228,16 @@ namespace samurai {
                                                              (Y1_0*vel1_loc[d] + Y2_0*vel2_loc[d]);
                                               }
 
-                                              /*--- Update total energy and velocity of the two phases ---*/
-                                              const auto chi1 = static_cast<Number>(0.0); // uI = (1 - chi1)*u1 + chi1*u2;
+                                              // Update total energy and velocity of the two phases
+                                              const auto chi1 = static_cast<Number>(0.0);
+                                                                // uI = (1 - chi1)*u1 + chi1*u2;
                                               auto e1_star    = e1_0;
                                               m1E1_loc        = static_cast<Number>(0.0);
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 e1_star += static_cast<Number>(0.5)*chi1*
                                                            (vel1_loc[d] - vel2_loc[d])*(vel1_loc[d] - vel2_loc[d])*Y2_0;
-                                                           // Recall that vel1_loc and vel2_loc are (still) the initial values!!!!
+                                                           // Recall that vel1_loc and vel2_loc are
+                                                           // (still) the initial values!!!!
 
                                                 vel_star[d] = (local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d) +
                                                                local_conserved_variables(Indices::ALPHA2_RHO2_U2_INDEX + d))*inv_rho_0;
@@ -240,26 +257,29 @@ namespace samurai {
                                               m2E2_loc = rhoE_0 - m1E1_loc;
 
                                               // Solve the system for delta_p and delta_T
-                                              /*--- Compute the auxiliary fields to initalize delta_p and delta_T ---*/
-                                              auto rho1_loc = m1_loc/alpha1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                                              e1_0          = e1_star; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                              // Compute the auxiliary fields to initialize delta_p and delta_T
+                                              auto rho1_loc = m1_loc/alpha1_loc;
+                                                              // TODO: Add treatment for vanishing volume fraction
+                                              e1_0          = e1_star;
+                                                              // TODO: Add treatment for vanishing volume fraction
                                               auto p1_loc   = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_0);
                                               auto T1_loc   = EOS_phase1.T_value_RhoP(rho1_loc, p1_loc);
 
                                               auto rho2_loc = m2_loc/(static_cast<Number>(1.0) - alpha1_loc);
-                                                              /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                                              auto e2_0     = m2E2_loc/m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                              // TODO: Add treatment for vanishing volume fraction
+                                              auto e2_0     = m2E2_loc/m2_loc;
+                                                              // TODO: Add treatment for vanishing volume fraction
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 e2_0 -= static_cast<Number>(0.5)*vel2_loc[d]*vel2_loc[d];
                                               }
                                               auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_0);
                                               auto T2_loc = EOS_phase2.T_value_RhoP(rho2_loc, p2_loc);
 
-                                              /*--- Compute matrix relaxation coefficients ---*/
+                                              // Compute matrix relaxation coefficients
                                               compute_coefficients_relaxation(local_conserved_variables,
                                                                               A_relax);
 
-                                              /*--- Solve the linear system ---*/
+                                              // Solve the linear system
                                               Number delta_p,
                                                      delta_T;
                                               const auto delta_p0 = p1_loc - p2_loc;
@@ -279,16 +299,18 @@ namespace samurai {
                                               }
 
                                               // Re-update conserved variables
-                                              /*--- Newton method loop to compute pressure and temperature
-                                                    (so far we have compute just delta_p and delta_T)
-                                                    Pay attention to the variable that we employ in the Newton:
-                                                    it is basically necessary to employ the most restricting from a thermodynamic point of view
-                                                    so as to compute always admissible state for both phases.
-                                                    In this case, this means gas phase, i.e. phase 2 (p2, T2).
-                                                    Suppose on the contrary that we update p1. If p1 at the beginning is, e.g., -10^3 Pa
-                                                    (typically admissible for the liquid) and delta_p is close to zero
-                                                    because we are miming an instantaneous relaxation,
-                                                    then p2 is set initially to around -10^3 which is not admissible!!! ---*/
+                                              // Newton method loop to compute pressure and temperature
+                                              // (so far we have compute just delta_p and delta_T)
+                                              // Pay attention to the variable that we employ in the Newton:
+                                              // it is basically necessary to employ the most restricting
+                                              // from a thermodynamic point of view
+                                              // so as to compute always admissible state for both phases.
+                                              // In this case, this means gas phase, i.e. phase 2 (p2, T2).
+                                              // Suppose on the contrary that we update p1. If p1 at the beginning is,
+                                              // e.g., -10^3 Pa
+                                              // (typically admissible for the liquid) and delta_p is close to zero
+                                              // because we are miming an instantaneous relaxation,
+                                              // then p2 is set initially to around -10^3 which is not admissible!!!
                                               const auto rhoe_0 = rhoE_0
                                                                 - static_cast<Number>(0.5)*rho_0*norm2_vel;
                                               auto dp2 = std::numeric_limits<Number>::max();

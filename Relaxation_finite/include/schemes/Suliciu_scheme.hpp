@@ -13,30 +13,30 @@
 
 namespace samurai {
   /**
-    * Implementation of the flux based on Suliciu-type relaxation
-    */
+   * Implementation of the flux based on Suliciu-type relaxation
+   */
   template<class Field>
   class RelaxationFlux: public Flux<Field> {
   public:
-    using Indices = Flux<Field>::Indices; /*--- Shortcut for the indices storage ---*/
-    using Number  = Flux<Field>::Number;  /*--- Shortcut for the arithmetic type ---*/
-    using cfg     = Flux<Field>::cfg;     /*--- Shortcut to specify the type of configuration
-                                                for the flux (nonlinear in this case) ---*/
+    using Indices = Flux<Field>::Indices; // Shortcut for the indices storage
+    using Number  = Flux<Field>::Number;  // Shortcut for the arithmetic type
+    using cfg     = Flux<Field>::cfg;     // Shortcut to specify the type of configuration
+                                          // for the flux (nonlinear in this case)
 
     RelaxationFlux(const EOS<Number>& EOS_phase1_,
                    const EOS<Number>& EOS_phase2_,
                    const Number atol_Newton_ = 1e-8,
                    const Number rtol_Newton_ = 1e-6,
-                   const std::size_t max_Newton_iters_ = 60); /*--- Constructor which accepts in input
-                                                                    the equations of state of the two phases ---*/
+                   const std::size_t max_Newton_iters_ = 60); // Constructor which accepts in input
+                                                              // the equations of state of the two phases
 
-    auto make_flux(Number& c); /*--- Compute the flux over all the faces and directions.
-                                     The input argument is employed to compute the Courant number ---*/
+    auto make_flux(Number& c); // Compute the flux over all the faces and directions.
+                               // The input argument is employed to compute the Courant number
 
   private:
-    const Number      atol_Newton;      /*--- Absolute tolerance for the Newont method of the Suliciu scheme ---*/
-    const Number      rtol_Newton;      /*--- Relative tolerance for the Newont method of the Suliciu scheme ---*/
-    const std::size_t max_Newton_iters; /*--- Maximum number of Newton iterations ---*/
+    const Number      atol_Newton;      // Absolute tolerance for the Newton method of the Suliciu scheme
+    const Number      rtol_Newton;      // Relative tolerance for the Newton method of the Suliciu scheme
+    const std::size_t max_Newton_iters; // Maximum number of Newton iterations
 
     template<typename T>
     inline T M0(const T nu, const T Me) const;
@@ -94,7 +94,7 @@ namespace samurai {
                                const std::size_t curr_d,
                                FluxValue<cfg>& F_minus,
                                FluxValue<cfg>& F_plus,
-                               Number& c); /*--- Compute discrete flux ---*/
+                               Number& c); // Compute discrete flux
   };
 
   // Constructor derived from base class
@@ -117,7 +117,7 @@ namespace samurai {
                                                     FluxValue<cfg>& F_minus,
                                                     FluxValue<cfg>& F_plus,
                                                     Number& c) {
-    /*--- Left state ---*/
+    // Left state
     // Pre-fetch variables that will be used several times so as to exploit possible vectorization
     // (as well as to enhance readability)
     const auto alpha1_L = qL(Indices::ALPHA1_INDEX);
@@ -163,35 +163,37 @@ namespace samurai {
     #endif
 
     // Phase 1
-    const auto inv_m1_L   = static_cast<Number>(1.0)/m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel1_L_d   = qL(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho1_L     = m1_L/alpha1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m1_L   = static_cast<Number>(1.0)/m1_L; // TODO: Add treatment for vanishing volume fraction
+    const auto vel1_L_d   = qL(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_L;
+                            // TODO: Add treatment for vanishing volume fraction
+    const auto rho1_L     = m1_L/alpha1_L; // TODO: Add treatment for vanishing volume fraction
     const auto inv_rho1_L = static_cast<Number>(1.0)/rho1_L;
-    const auto E1_L       = m1E1_L*inv_m1_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto E1_L       = m1E1_L*inv_m1_L; // TODO: Add treatment for vanishing volume fraction
     auto e1_L             = E1_L;
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e1_L -= static_cast<Number>(0.5)*
               ((qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)*
-               (qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p1_L = this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
 
     // Phase 2
     const auto alpha2_L   = static_cast<Number>(1.0) - alpha1_L;
-    const auto inv_m2_L   = static_cast<Number>(1.0)/m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel2_L_d   = qL(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho2_L     = m2_L/alpha2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m2_L   = static_cast<Number>(1.0)/m2_L; // TODO: Add treatment for vanishing volume fraction
+    const auto vel2_L_d   = qL(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_L;
+                            // TODO: Add treatment for vanishing volume fraction
+    const auto rho2_L     = m2_L/alpha2_L; // TODO: Add treatment for vanishing volume fraction
     const auto inv_rho2_L = static_cast<Number>(1.0)/rho2_L;
-    const auto E2_L       = m2E2_L*inv_m2_L; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto E2_L       = m2E2_L*inv_m2_L; // TODO: Add treatment for vanishing volume fraction
     auto e2_L             = E2_L;
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e2_L -= static_cast<Number>(0.5)*
               ((qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)*
-               (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p2_L = this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
 
-    /*--- Right state ---*/
+    // Right state
     // Pre-fetch variables that will be used several times so as to exploit possible vectorization
     // (as well as to enhance readability)
     const auto alpha1_R = qR(Indices::ALPHA1_INDEX);
@@ -237,35 +239,37 @@ namespace samurai {
     #endif
 
     // Phase 1
-    const auto inv_m1_R   = static_cast<Number>(1.0)/m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel1_R_d   = qR(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho1_R     = m1_R/alpha1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m1_R   = static_cast<Number>(1.0)/m1_R; // TODO: Add treatment for vanishing volume fraction
+    const auto vel1_R_d   = qR(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_R;
+                            // TODO: Add treatment for vanishing volume fraction
+    const auto rho1_R     = m1_R/alpha1_R; // TODO: Add treatment for vanishing volume fraction
     const auto inv_rho1_R = static_cast<Number>(1.0)/rho1_R;
-    const auto E1_R       = m1E1_R*inv_m1_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto E1_R       = m1E1_R*inv_m1_R; // TODO: Add treatment for vanishing volume fraction
     auto e1_R             = E1_R;
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e1_R -= static_cast<Number>(0.5)*
               ((qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)*
-               (qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p1_R = this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
 
     // Phase 2
     const auto alpha2_R   = static_cast<Number>(1.0) - alpha1_R;
-    const auto inv_m2_R   = static_cast<Number>(1.0)/m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto vel2_R_d   = qR(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
-    const auto rho2_R     = m2_R/alpha2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto inv_m2_R   = static_cast<Number>(1.0)/m2_R; // TODO: Add treatment for vanishing volume fraction
+    const auto vel2_R_d   = qR(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_R;
+                            // TODO: Add treatment for vanishing volume fraction
+    const auto rho2_R     = m2_R/alpha2_R; // TODO: Add treatment for vanishing volume fraction
     const auto inv_rho2_R = static_cast<Number>(1.0)/rho2_R;
-    const auto E2_R       = m2E2_R*inv_m2_R; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+    const auto E2_R       = m2E2_R*inv_m2_R; // TODO: Add treatment for vanishing volume fraction
     auto e2_R             = E2_R;
     for(std::size_t d = 0; d < Field::dim; ++d) {
       e2_R -= static_cast<Number>(0.5)*
               ((qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)*
-               (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); /*--- TODO: Add treatment for vanishing volume fraction ---*/
+               (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); // TODO: Add treatment for vanishing volume fraction
     }
     const auto p2_R = this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
 
-    /*--- Compute first rhs of relaxation related parameters (Whitham's approach) ---*/
+    // Compute first rhs of relaxation related parameters (Whitham's approach)
     auto a1 = std::max(this->EOS_phase1.c_value_RhoP(rho1_L, p1_L)*rho1_L,
                        this->EOS_phase1.c_value_RhoP(rho1_R, p1_R)*rho1_R);
     auto a2 = std::max(this->EOS_phase2.c_value_RhoP(rho2_L, p2_L)*rho2_L,
@@ -287,13 +291,13 @@ namespace samurai {
       }
     #endif
 
-    /*--- Compute the transport step solving a non-linear equation with the Newton method ---*/
+    // Compute the transport step solving a non-linear equation with the Newton method
     // Compute "diesis" state (formulas (3.21) in Saleh ESAIM 2019, starting point for subsonic wave)
     Number vel1_diesis, p1_diesis,
            tau1L_diesis = static_cast<Number>(0.0),
            tau1R_diesis = static_cast<Number>(0.0),
            inv_a1;
-           /*--- NOTE: tau denotes the specific volume, i.e. the inverse of the density ---*/
+           // NOTE: tau denotes the specific volume, i.e. the inverse of the density
     Number vel2_diesis, p2_diesis,
            tau2L_diesis = static_cast<Number>(0.0),
            tau2R_diesis = static_cast<Number>(0.0),
@@ -416,7 +420,7 @@ namespace samurai {
                                      a2, alpha2_L, alpha2_R, vel2_diesis, tau2L_diesis, tau2R_diesis,
                                      cLmax, cRmin);
 
-    /*--- Compute the "fluxes" ---*/
+    // Compute the "fluxes"
     Number alpha1_m, tau1_m, u1_m, p1_m, E1_m,
            alpha1_p, tau1_p, u1_p, p1_p, E1_p,
            alpha2_m, tau2_m, u2_m, p2_m, E2_m, w2_m,
@@ -442,7 +446,7 @@ namespace samurai {
                             alpha1_m, tau1_m, u1_m, p1_m, E1_m,
                             alpha1_p, tau1_p, u1_p, p1_p, E1_p);
 
-    /*--- Build the "fluxes" ---*/
+    // Build the "fluxes"
     F_minus(Indices::ALPHA1_INDEX) = static_cast<Number>(0.0);
 
     const auto inv_tau1_m = static_cast<Number>(1.0)/tau1_m;
@@ -491,7 +495,7 @@ namespace samurai {
     F_plus(Indices::ALPHA2_RHO2_E2_INDEX) = alpha2_p*inv_tau2_p*E2_p*u2_p
                                           + alpha2_p*p2_p*u2_p;
 
-    /*--- Focus on non-conservative term ---*/
+    // Focus on non-conservative term
     const auto pidxalpha2 = p2_diesis*(alpha2_R - alpha2_L)
                           + psi(uI_star, a2, alpha2_L, alpha2_R, vel2_diesis, tau2L_diesis, tau2R_diesis);
 
@@ -557,7 +561,7 @@ namespace samurai {
   }
 
   //////////////////////////////////////////////////////////////
-  /*---- FOCUS NOW ON THE AUXILIARY FUNCTIONS ---*/
+  // FOCUS NOW ON THE AUXILIARY FUNCTIONS
   /////////////////////////////////////////////////////////////
 
   // Implement M0 function (3.312 Saleh 2012, 3.30 Saleh ESAIM 2019)
@@ -838,8 +842,8 @@ namespace samurai {
 
     if(w_diesis > static_cast<T>(0.0)) {
       if(ML < static_cast<T>(1.0)) {
-         /*--- Configuration <1,2> subsonic.
-               Computation of M which parametrises the whole solution ---*/
+         // Configuration <1,2> subsonic.
+         // Computation of M which parametrises the whole solution
         Mzero = static_cast<T>(4.0)/(nu + static_cast<T>(1.0))*
                 MdL/((static_cast<T>(1.0) + MdL*MdL)*
                      (static_cast<T>(1.0) +
@@ -851,7 +855,7 @@ namespace samurai {
           M = Mzero;
         }
         else {
-          /*--- Add the required amount of energy dissipation ---*/
+          // Add the required amount of energy dissipation
           M = static_cast<T>(1.0)/nu*(MdL + t*(static_cast<T>(1.0) - mu))/
                                      (static_cast<T>(1.0) - t*(static_cast<T>(1.0) - mu));
         }
@@ -915,7 +919,7 @@ namespace samurai {
             else {
               if(xi > static_cast<T>(0.0) &&
                  xi < nu*a*M*tauL_diesis*(static_cast<T>(1.0) + MdL)/(static_cast<T>(1.0) + nu*M)) {
-                /*--- Computations of E_m and E_p ---*/
+                // Computations of E_m and E_p
                 alpha_m = alphaL;
                 tau_m   = tauL_diesis*(static_cast<T>(1.0) - MdL)/(static_cast<T>(1.0) - M);
                 w_m     = a*M*tau_m;
@@ -928,7 +932,7 @@ namespace samurai {
                 pres_p  = pL + a*a*(tauL - tau_p);
                 E_p     = E_m - (pres_p*tau_p - pres_m*tau_m);
 
-                /*--- Compute the real states ---*/
+                // Compute the real states
                 alpha_m = alphaR;
                 tau_m   = tauL_diesis*(static_cast<T>(1.0) + MdL)/(static_cast<T>(1.0) + nu*M);
                 w_m     = nu*a*M*tau_m;
@@ -942,7 +946,7 @@ namespace samurai {
               }
               else {
                 if(xi == nu*a*M*tauL_diesis*(static_cast<T>(1.0) + MdL)/(static_cast<T>(1.0) + nu*M)) {
-                  /*--- Computations of E_m and E_p ---*/
+                  // Computations of E_m and E_p
                   alpha_m = alphaL;
                   tau_m   = tauL_diesis*(static_cast<T>(1.0) - MdL)/(static_cast<T>(1.0) - M);
                   w_m     = a*M*tau_m;
@@ -955,7 +959,7 @@ namespace samurai {
                   pres_p  = pL + a*a*(tauL - tau_p);
                   E_p     = E_m - (pres_p*tau_p - pres_m*tau_m);
 
-                  /*--- Compute the real states ---*/
+                  // Compute the real states
                   alpha_m = alphaR;
                   tau_m   = tauL_diesis*(static_cast<T>(1.0) + MdL)/(static_cast<T>(1.0) + nu*M);
                   w_m     = nu*a*M*tau_m;

@@ -12,7 +12,7 @@
 //
 template<std::size_t dim>
 struct EquationData {
-  /*--- Declare suitable static variables for the sake of generalities in the indices ---*/
+  // Declare suitable static variables for the sake of generalities in the indices
   static constexpr std::size_t ALPHA1_INDEX         = 0;
   static constexpr std::size_t ALPHA1_RHO1_INDEX    = 1;
   static constexpr std::size_t ALPHA1_RHO1_U1_INDEX = 2;
@@ -23,7 +23,7 @@ struct EquationData {
 
   static constexpr std::size_t NVARS = ALPHA2_RHO2_E2_INDEX + 1;
 
-  /*--- Use auxiliary variables for the indices also for primitive variables for the sake of generality ---*/
+  // Use auxiliary variables for the indices also for primitive variables for the sake of generality
   static constexpr std::size_t RHO1_INDEX = ALPHA1_RHO1_INDEX;
   static constexpr std::size_t U1_INDEX   = ALPHA1_RHO1_U1_INDEX;
   static constexpr std::size_t P1_INDEX   = ALPHA1_RHO1_E1_INDEX;
@@ -41,13 +41,13 @@ void perform_reconstruction(const samurai::FluxValue<cfg>& primLL,
                             const samurai::FluxValue<cfg>& primRR,
                             samurai::FluxValue<cfg>& primL_recon,
                             samurai::FluxValue<cfg>& primR_recon) {
-  using Number = typename Field::value_type; /*--- Define the shortcut for the arithmetic type ---*/
+  using Number = typename Field::value_type; // Define the shortcut for the arithmetic type
 
-  /*--- Initialize with the original state ---*/
+  // Initialize with the original state
   primL_recon = primL;
   primR_recon = primR;
 
-  /*--- Perform the reconstruction ---*/
+  // Perform the reconstruction
   const auto beta = static_cast<Number>(1.0); // MINMOD limiter
   for(std::size_t comp = 0; comp < Field::n_comp; ++comp) {
     if(primR(comp) - primL(comp) > static_cast<Number>(0.0)) {

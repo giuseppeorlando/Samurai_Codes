@@ -14,36 +14,36 @@
 
 namespace samurai {
   /**
-    * Implementation of the flux based on Suliciu-type relaxation
-    */
+   * Implementation of the flux based on Suliciu-type relaxation
+   */
   template<class Field>
   class RelaxationFlux {
   public:
-    using Indices = Flux<Field>::Indices; /*--- Shortcut for the indices storage ---*/
-    using Number  = Flux<Field>::Number;  /*--- Shortcut for the arithmetic type ---*/
-    using cfg     = Flux<Field>::cfg;     /*--- Shortcut to specify the type of configuration
-                                                for the flux (nonlinear in this case) ---*/
+    using Indices = Flux<Field>::Indices; // Shortcut for the indices storage
+    using Number  = Flux<Field>::Number;  // Shortcut for the arithmetic type
+    using cfg     = Flux<Field>::cfg;     // Shortcut to specify the type of configuration
+                                          // for the flux (nonlinear in this case)
 
-    RelaxationFlux() = default; /*--- Default constructor ---*/
+    RelaxationFlux() = default; // Default constructor
 
-    auto make_flux(Number& c); /*--- Compute the flux over all faces and directions.
-                                     The input argument is employed to compute the Courant number ---*/
+    auto make_flux(Number& c); // Compute the flux over all faces and directions.
+                               // The input argument is employed to compute the Courant number
 
   private:
     template<class Other>
-    Other FluxValue_to_Other(const FluxValue<cfg>& q); /*--- Conversion from Samurai to other ("analogous")
-                                                             data structure for the state ---*/
+    Other FluxValue_to_Other(const FluxValue<cfg>& q); // Conversion from Samurai to other ("analogous")
+                                                       // data structure for the state
 
     template<class Other>
-    FluxValue<cfg> Other_to_FluxValue(const Other& q); /*--- Conversion from other ("analogous")
-                                                             data structure for the state to Samurai ---*/
+    FluxValue<cfg> Other_to_FluxValue(const Other& q); // Conversion from other ("analogous")
+                                                       // data structure for the state to Samurai
 
     void compute_discrete_flux(const FluxValue<cfg>& qL,
                                const FluxValue<cfg>& qR,
                                const std::size_t curr_d,
                                FluxValue<cfg>& F_minus,
                                FluxValue<cfg>& F_plus,
-                               Number& c); /*--- Compute discrete flux ---*/
+                               Number& c); // Compute discrete flux
   };
 
   // Conversion from Samurai to other ("analogous") data structure for the state
@@ -88,7 +88,7 @@ namespace samurai {
                                                     FluxValue<cfg>& F_minus,
                                                     FluxValue<cfg>& F_plus,
                                                     Number& c) {
-    /*--- Employ "Saleh et al." functions to compute the Suliciu "flux" ---*/
+    // Employ "Saleh et al." functions to compute the Suliciu "flux"
     int Newton_iter;
     int dissip;
     const double eps = 1e-7;
@@ -98,7 +98,7 @@ namespace samurai {
                                fW_minus, fW_plus,
                                Newton_iter, dissip, eps));
 
-    /*--- Conversion from Etat to FluxValue<cfg> ---*/
+    // Conversion from Etat to FluxValue<cfg>
     F_minus = Other_to_FluxValue<Etat>(fW_minus);
     F_plus  = Other_to_FluxValue<Etat>(fW_plus);
   }
@@ -109,7 +109,7 @@ namespace samurai {
   auto RelaxationFlux<Field>::make_flux(double& c) {
     FluxDefinition<cfg> Suliciu_flux;
 
-    /*--- Perform the loop over each dimension to compute the flux contribution ---*/
+    // Perform the loop over each dimension to compute the flux contribution
     static_for<0, EquationData::dim>::apply(
       [&](auto integral_constant_d)
          {
@@ -120,7 +120,7 @@ namespace samurai {
                                                const StencilData<cfg>& /*data*/,
                                                const StencilValues<cfg> field)
                                                {
-                                                 // Extract the states (no reoncstruction implemented)
+                                                 // Extract the states (no reconstruction implemented)
                                                  const auto& qL = field[0];
                                                  const auto& qR = field[1];
 

@@ -23,7 +23,7 @@ namespace fs = std::filesystem;
 /*--- Add header file for the multiresolution ---*/
 #include <samurai/mr/adapt.hpp>
 
-/*--- Add header for the restart ----*/
+/*--- Add header for the restart ---*/
 #include <samurai/io/restart.hpp>
 
 /*--- Include the headers with the numerical fluxes ---*/
@@ -57,74 +57,76 @@ public:
                                          double,
                                          EquationData<dim>::NVARS,
                                          false>;
-  using Number    = samurai::Flux<Field>::Number;  /*--- Define the shortcut for the arithmetic type ---*/
-  using Indices   = samurai::Flux<Field>::Indices; /*--- Shortcut for the indices storage ---*/
+  using Number    = samurai::Flux<Field>::Number;  // Define the shortcut for the arithmetic type
+  using Indices   = samurai::Flux<Field>::Indices; // Shortcut for the indices storage
 
-  BN_Solver() = default; /*--- Default constructor. This will do nothing
-                               and basically will never be used ---*/
+  BN_Solver() = default; // Default constructor. This will do nothing
+                         // and basically will never be used
 
   BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_corner,
             const xt::xtensor_fixed<double, xt::xshape<dim>>& max_corner,
             const Simulation_Parameters<Number>& sim_param,
             const EOS_Parameters<Number>& eos_param,
-            const Riemann_Parameters<Number>& Riemann_param); /*--- Class constrcutor with the arguments related
-                                                                    to the grid and to the physics. ---*/
+            const Riemann_Parameters<Number>& Riemann_param); // Class constructor with the arguments related
+                                                              // to the grid and to the physics.
 
-  void run(const std::size_t nfiles = 10); /*--- Function which actually executes the temporal loop ---*/
+  void run(const std::size_t nfiles = 10); // Function which actually executes the temporal loop
 
   template<class... Variables>
   void save(const std::string& suffix,
-            const Variables&... fields); /*--- Routine to save the results ---*/
+            const Variables&... fields); // Routine to save the results
 
 private:
-  std::ofstream output_data; /*--- Auxiliary output file to save relevant fields at final time ---*/
+  std::ofstream output_data; // Auxiliary output file to save relevant fields at final time
 
   /*--- Now we declare some relevant variables ---*/
   const samurai::Box<double, dim> box;
 
-  mesh_type mesh; /*--- Variable to store the mesh ---*/
+  mesh_type mesh; // Variable to store the mesh
 
   using Field_Scalar = samurai::ScalarField<mesh_type, Number>;
   using Field_Vect   = samurai::VectorField<mesh_type, Number, dim, false>;
 
-  const Number t0; /*--- Initial time of the simulation ---*/
-  const Number Tf; /*--- Final time of the simulation ---*/
+  const Number t0; // Initial time of the simulation
+  const Number Tf; // Final time of the simulation
 
-  bool apply_relaxation; /*--- Set whether to apply or not the relaxation ---*/
+  bool apply_relaxation; // Set whether to apply or not the relaxation
 
-  Number cfl; /*--- Courant number of the simulation so as to compute the time step ---*/
-  Number dt;  /*--- Time-step (in general modified according to CFL) ---*/
+  Number cfl; // Courant number of the simulation so as to compute the time step
+  Number dt;  // Time-step (in general modified according to CFL)
 
-  double MR_param;      /*--- Multiresolution parameter ---*/
-  double MR_regularity; /*--- Multiresolution regularity ---*/
+  double MR_param;      // Multiresolution parameter
+  double MR_regularity; // Multiresolution regularity
 
-  const SG_EOS<Number> EOS_phase1; /*--- Equation of state of phase 1 ---*/
-  const SG_EOS<Number> EOS_phase2; /*--- Equation of state of phase 2 ---*/
+  const SG_EOS<Number> EOS_phase1; // Equation of state of phase 1
+  const SG_EOS<Number> EOS_phase2; // Equation of state of phase 2
 
   #ifdef SULICIU_RELAXATION
-    samurai::RelaxationFlux<Field> numerical_flux; /*--- Function to compute the numerical flux
-                                                         (this is necessary to call 'make_flux') ---*/
+    samurai::RelaxationFlux<Field> numerical_flux; // Function to compute the numerical flux
+                                                   // (this is necessary to call 'make_flux')
   #elifdef HLLC_FLUX
-    samurai::HLLCFlux<Field> numerical_flux; /*--- Function to compute the numerical flux
-                                                   (this is necessary to call 'make_flux') ---*/
+    samurai::HLLCFlux<Field> numerical_flux; // Function to compute the numerical flux
+                                             // (this is necessary to call 'make_flux')
   #elifdef RUSANOV_FLUX
-    samurai::RusanovFlux<Field> numerical_flux_cons; /*--- Function to compute the numerical flux for the conservative part
-                                                           (this is necessary to call 'make_flux') ---*/
+    samurai::RusanovFlux<Field> numerical_flux_cons; // Function to compute the numerical flux for the conservative part
+                                                     // (this is necessary to call 'make_flux')
 
-    samurai::NonConservativeFlux<Field> numerical_flux_non_cons; /*--- Function to compute the numerical flux for the non-conservative part
-                                                                       (this is necessary to call 'make_flux') ---*/
+    samurai::NonConservativeFlux<Field> numerical_flux_non_cons; // Function to compute the numerical flux
+                                                                 // for the non-conservative part
+                                                                 // (this is necessary to call 'make_flux')
   #endif
 
-  std::unique_ptr<samurai::Source<Field>> source_operator; /*--- Function to compute the treatment of source term (finite-rate or instantaneous)
-                                                                 (this is necessary to call 'make_relaxation') ---*/
+  std::unique_ptr<samurai::Source<Field>> source_operator; // Function to compute the treatment of source term
+                                                           // (finite-rate or instantaneous)
+                                                           // (this is necessary to call 'make_relaxation')
 
-  fs::path    path;     /*--- Auxiliary variable to store the output directory ---*/
-  std::string filename; /*--- Auxiliary variable to store the name of output ---*/
+  fs::path    path;     // Auxiliary variable to store the output directory
+  std::string filename; // Auxiliary variable to store the name of output
 
-  Field conserved_variables; /*--- The variable which stores the conserved variables,
-                                   namely the variables for which we solve a PDE system ---*/
+  Field conserved_variables; // The variable which stores the conserved variables,
+                             // namely the variables for which we solve a PDE system
 
-  /*-- Now we declare a bunch of fields which depend from the state, but it is useful
+  /*--- Now we declare a bunch of fields which depend from the state, but it is useful
        to have it for the output ---*/
   Field_Scalar rho,
                p,
@@ -148,24 +150,25 @@ private:
              delta_vel;
 
   /*--- Now, it's time to declare some member functions that we will employ ---*/
-  void create_fields(); /*--- Auxiliary routine to initialize the fileds to the mesh ---*/
+  void create_fields(); // Auxiliary routine to initialize the fields to the mesh
 
-  void init_variables(const Riemann_Parameters<Number>& Riemann_param); /*--- Routine to initialize the variables
-                                                                              (both conserved and auxiliary, this is problem dependent) ---*/
+  void init_variables(const Riemann_Parameters<Number>& Riemann_param); // Routine to initialize the variables
+                                                                        // (both conserved and auxiliary,
+                                                                        // this is problem dependent)
 
-  void apply_bcs(const Riemann_Parameters<Number>& Riemann_param); /*--- Auxiliary routine for the boundary conditions ---*/
+  void apply_bcs(const Riemann_Parameters<Number>& Riemann_param); // Auxiliary routine for the boundary conditions
 
   #if defined RUSANOV_FLUX  || defined HLLC_FLUX
-    Number get_max_lambda(); /*--- Compute the estimate of the maximum eigenvalue ---*/
+    Number get_max_lambda(); // Compute the estimate of the maximum eigenvalue
   #endif
 
-  void check_data(unsigned flag = 0); /*--- Auxiliary routine to check if (small) spurious negative values are present ---*/
+  void check_data(unsigned flag = 0); // Auxiliary routine to check if (small) spurious negative values are present
 
-  void update_auxiliary_fields(); /*--- Routine to update auxiliary fields for output and time step update ---*/
+  void update_auxiliary_fields(); // Routine to update auxiliary fields for output and time step update
 };
 
 //////////////////////////////////////////////////////////////
-/*---- START WITH THE IMPLEMENTATION OF THE CONSTRUCTOR ---*/
+// START WITH THE IMPLEMENTATION OF THE CONSTRUCTOR
 //////////////////////////////////////////////////////////////
 
 // Implement class constructor
@@ -207,10 +210,10 @@ BN_Solver<dim>::BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_
       std::cout << std::endl;
     #endif
 
-    /*--- Attach the fields to the mesh ---*/
+    // Attach the fields to the mesh
     create_fields();
 
-    /*--- Initialize the fields ---*/
+    // Initialize the fields
     if(sim_param.restart_file.empty()) {
       mesh = {box, sim_param.min_level, sim_param.max_level, {{false}}};
       init_variables(Riemann_param);
@@ -223,10 +226,10 @@ BN_Solver<dim>::BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_
                                                   delta_pres, delta_temp, delta_vel);
     }
 
-    /*--- Apply boundary conditions ---*/
+    // Apply boundary conditions
     apply_bcs(Riemann_param);
 
-    /*--- Create the variable for the treatment of source term ---*/
+    // Create the variable for the treatment of source term
     if(apply_relaxation) {
       if(sim_param.apply_finite_rate_relaxation) {
         if(sim_param.relax_instantaneous_velocity) {
@@ -297,7 +300,7 @@ BN_Solver<dim>::BN_Solver(const xt::xtensor_fixed<double, xt::xshape<dim>>& min_
 //
 template<std::size_t dim>
 void BN_Solver<dim>::create_fields() {
-  /*--- Create conserved and auxiliary fields ---*/
+  // Create conserved and auxiliary fields
   conserved_variables = samurai::make_vector_field<Number, Field::n_comp>("conserved", mesh);
 
   rho  = samurai::make_scalar_field<Number>("rho", mesh);
@@ -331,7 +334,7 @@ void BN_Solver<dim>::create_fields() {
 //
 template<std::size_t dim>
 void BN_Solver<dim>::init_variables(const Riemann_Parameters<Number>& Riemann_param) {
-  /*--- Resize fields since now mesh has been surely created ---*/
+  // Resize fields since now mesh has been surely created
   conserved_variables.resize();
   rho.resize();
   p.resize();
@@ -353,7 +356,7 @@ void BN_Solver<dim>::init_variables(const Riemann_Parameters<Number>& Riemann_pa
   delta_temp.resize();
   delta_vel.resize();
 
-  /*--- Initialize the fields with a loop over all cells ---*/
+  // Initialize the fields with a loop over all cells
   samurai::for_each_cell(mesh,
                          [&](const auto& cell)
                             {
@@ -457,7 +460,7 @@ void BN_Solver<dim>::apply_bcs(const Riemann_Parameters<Number>& Riemann_param) 
 }
 
 //////////////////////////////////////////////////////////////
-/*---- FOCUS NOW ON THE AUXILIARY FUNCTIONS ---*/
+// FOCUS NOW ON THE AUXILIARY FUNCTIONS
 /////////////////////////////////////////////////////////////
 
 // Compute the estimate of the maximum eigenvalue for CFL condition
@@ -485,13 +488,15 @@ void BN_Solver<dim>::apply_bcs(const Riemann_Parameters<Number>& Riemann_param) 
                                 const auto m2E2_loc   = local_conserved_variables(Indices::ALPHA2_RHO2_E2_INDEX);
 
                                 // Compute the fluid velocity and the speed of sound of phase 1
-                                const auto rho1_loc   = m1_loc/alpha1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                const auto rho1_loc   = m1_loc/alpha1_loc;
+                                                        // TODO: Add treatment for vanishing volume fraction
                                 const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                        /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                                auto e1_loc           = m1E1_loc*inv_m1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                        // TODO: Add treatment for vanishing volume fraction
+                                auto e1_loc           = m1E1_loc*inv_m1_loc;
+                                                        // TODO: Add treatment for vanishing volume fraction
                                 for(std::size_t d = 0; d < dim; ++d) {
                                   vel1_loc[d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
-                                                /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                // TODO: Add treatment for vanishing volume fraction
                                   e1_loc -= static_cast<Number>(0.5)*(vel1_loc[d]*vel1_loc[d]);
                                 }
                                 const auto p1_loc = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
@@ -499,13 +504,15 @@ void BN_Solver<dim>::apply_bcs(const Riemann_Parameters<Number>& Riemann_param) 
 
                                 // Compute the fluid velocity and the speed of sound of phase 2
                                 const auto alpha2_loc = static_cast<Number>(1.0) - alpha1_loc;
-                                const auto rho2_loc   = m2_loc/alpha2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                const auto rho2_loc   = m2_loc/alpha2_loc;
+                                                        // TODO: Add treatment for vanishing volume fraction
                                 const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                        /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                                auto e2_loc           = m2E2_loc*inv_m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                        // TODO: Add treatment for vanishing volume fraction
+                                auto e2_loc           = m2E2_loc*inv_m2_loc;
+                                                        // TODO: Add treatment for vanishing volume fraction
                                 for(std::size_t d = 0; d < dim; ++d) {
                                   vel2_loc[d] = local_conserved_variables(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_loc;
-                                                /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                // TODO: Add treatment for vanishing volume fraction
                                   e2_loc -= static_cast<Number>(0.5)*(vel2_loc[d]*vel2_loc[d]);
                                 }
                                 const auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
@@ -711,7 +718,7 @@ void BN_Solver<dim>::check_data(unsigned flag) {
 //
 template<std::size_t dim>
 void BN_Solver<dim>::update_auxiliary_fields() {
-  /*--- Resize fields because of (possible) multiresolution ---*/
+  // Resize fields because of (possible) multiresolution
   rho.resize();
   p.resize();
   vel.resize();
@@ -736,7 +743,7 @@ void BN_Solver<dim>::update_auxiliary_fields() {
   delta_temp.resize();
   delta_vel.resize();
 
-  /*--- Loop over all cells ---*/
+  // Loop over all cells
   samurai::for_each_cell(mesh,
                          [&](const auto& cell)
                             {
@@ -755,14 +762,16 @@ void BN_Solver<dim>::update_auxiliary_fields() {
                               const auto inv_rho_loc = static_cast<Number>(1.0)/rho_loc;
                               rho[cell]              = rho_loc;
 
-                              const auto rho1_loc   = m1_loc/alpha1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                              const auto rho1_loc   = m1_loc/alpha1_loc;
+                                                      // TODO: Add treatment for vanishing volume fraction
                               rho1[cell]            = rho1_loc;
                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                      /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                              auto e1_loc           = m1E1_loc*inv_m1_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                      // TODO: Add treatment for vanishing volume fraction
+                              auto e1_loc           = m1E1_loc*inv_m1_loc;
+                                                      // TODO: Add treatment for vanishing volume fraction
                               for(std::size_t d = 0; d < dim; ++d) {
                                 vel1[cell][d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
-                                                /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                // TODO: Add treatment for vanishing volume fraction
                                 e1_loc -= static_cast<Number>(0.5)*(vel1[cell][d]*vel1[cell][d]);
                               }
                               const auto p1_loc = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
@@ -772,14 +781,16 @@ void BN_Solver<dim>::update_auxiliary_fields() {
                               T1[cell]          = T1_loc;
 
                               const auto alpha2_loc = static_cast<Number>(1.0) - alpha1_loc;
-                              const auto rho2_loc   = m2_loc/alpha2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                              const auto rho2_loc   = m2_loc/alpha2_loc;
+                                                      // TODO: Add treatment for vanishing volume fraction
                               rho2[cell]            = rho2_loc;
                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                      /*--- TODO: Add treatment for vanishing volume fraction ---*/
-                              auto e2_loc           = m2E2_loc*inv_m2_loc; /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                      // TODO: Add treatment for vanishing volume fraction
+                              auto e2_loc           = m2E2_loc*inv_m2_loc;
+                                                      // TODO: Add treatment for vanishing volume fraction
                               for(std::size_t d = 0; d < dim; ++d) {
                                 vel2[cell][d] = local_conserved_variables(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_loc;
-                                                /*--- TODO: Add treatment for vanishing volume fraction ---*/
+                                                // TODO: Add treatment for vanishing volume fraction
                                 e2_loc -= static_cast<Number>(0.5)*(vel2[cell][d]*vel2[cell][d]);
                               }
                               const auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
@@ -831,14 +842,14 @@ void BN_Solver<dim>::save(const std::string& suffix,
 }
 
 //////////////////////////////////////////////////////////////
-/*---- IMPLEMENT THE FUNCTION THAT EFFECTIVELY SOLVES THE PROBLEM ---*/
+// IMPLEMENT THE FUNCTION THAT EFFECTIVELY SOLVES THE PROBLEM
 /////////////////////////////////////////////////////////////
 
 // Implement the function that effectively performs the temporal loop
 //
 template<std::size_t dim>
 void BN_Solver<dim>::run(const std::size_t nfiles) {
-  /*--- Default output arguemnts ---*/
+  // Default output arguments
   #ifdef SULICIU_RELAXATION
     filename = "Relaxation_Suliciu";
   #elifdef HLLC_FLUX
@@ -851,10 +862,10 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
 
   const auto dt_save = Tf/static_cast<Number>(nfiles);
 
-  /*--- Auxiliary variables to save updated fields ---*/
+  // Auxiliary variables to save updated fields
   auto conserved_variables_np1 = samurai::make_vector_field<Number, Field::n_comp>("conserved_np1", mesh);
 
-  /*--- Create the flux variables ---*/
+  // Create the flux variables
   #ifdef SULICIU_RELAXATION
     auto c = static_cast<Number>(0.0);
     auto Suliciu_flux = numerical_flux.make_flux(c);
@@ -865,10 +876,10 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
     auto NonConservative_flux = numerical_flux_non_cons.make_flux();
   #endif
 
-  /*--- Create the variable for the source term ---*/
+  // Create the variable for the source term
   auto Relaxation_operator = source_operator->make_relaxation();
 
-  /*--- Add the gravity contribution ---*/
+  // Add the gravity contribution
   using cfg = samurai::LocalCellSchemeConfig<samurai::SchemeType::LinearHomogeneous,
                                              Field,
                                              Field>;
@@ -885,7 +896,7 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
                                     return coeffs;
                                   };
 
-  /*--- Save the initial condition ---*/
+  // Save the initial condition
   const std::string suffix_init = (nfiles != 1) ? "_ite_0" : "";
   save(suffix_init, conserved_variables,
                     rho, p, vel,
@@ -893,7 +904,7 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
                     vel2, rho2, p2, c2, T2, alpha2, Y2,
                     delta_pres, delta_temp, delta_vel);
 
-  /*--- Set mesh size ---*/
+  // Set mesh size
   const auto dx = static_cast<Number>(mesh.cell_length(mesh.max_level()));
   using mesh_id_t = typename mesh_type::mesh_id_t;
   unsigned n_elements;
@@ -912,13 +923,13 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
     std::cout << std::endl;
   #endif
 
-  /*--- Declare operators for multiresolution ---*/
+  // Declare operators for multiresolution
   auto MRadaptation = samurai::make_MRAdapt(conserved_variables);
   auto mra_config   = samurai::mra_config();
   mra_config.epsilon(MR_param);
   mra_config.regularity(MR_regularity);
 
-  /*--- Start the loop ---*/
+  // Start the loop
   std::size_t nsave = 0;
   std::size_t nt    = 0;
   auto t            = static_cast<Number>(t0);
@@ -1031,7 +1042,7 @@ void BN_Solver<dim>::run(const std::size_t nfiles) {
                    vel2, rho2, p2, c2, T2, alpha2, Y2,
                    delta_pres, delta_temp, delta_vel);
 
-      /*--- Save fields in a output file ---*/
+      // Save fields in a output file
       output_data.open(path.string() + "/output_data.dat", std::ofstream::out);
       samurai::for_each_cell(mesh,
                              [&](const auto& cell)
