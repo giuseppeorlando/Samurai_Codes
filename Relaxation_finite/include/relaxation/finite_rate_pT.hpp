@@ -37,9 +37,10 @@ namespace samurai {
     const SG_EOS<Number>& EOS_phase1; // EOS phase 1
     const SG_EOS<Number>& EOS_phase2; // EOS phase 2
 
-    Number      atol_Newton_relaxation; // Absolute tolerance for the Newton method that reupdates the variables
-    Number      rtol_Newton_relaxation; // Relative tolerance for the Newton method that reupdates the variables
-    std::size_t max_Newton_iters;       // Maximum number of iteration of Newton method that reupdates the variables
+    Number      atol_Newton_relaxation; // Absolute tolerance for the Newton method that re-updates the variables
+    Number      rtol_Newton_relaxation; // Relative tolerance for the Newton method that re-updates the variables
+    std::size_t max_Newton_iters;       // Maximum number of iterations of the Newton method
+                                        // that re-updates the variables
 
     Number tau_p; // Relaxation parameter for the pressure
     Number tau_T; // Relaxation parameter for the temperature
@@ -129,7 +130,7 @@ namespace samurai {
                 ((static_cast<Number>(1.0) - beta)*T2_loc + beta*T1_loc);
     auto pI_relax = chi*p1_loc
                   + (static_cast<Number>(1.0) - chi)*p2_loc;
-    // TODO: Possibly change, a priori this is not necessarily the same of the convective operator, even though
+    // TODO: Possibly change, a priori this is not necessarily the same as the convective operator, even though
     //       substituting uI \cdot grad\alpha we get d\alpha/dt...
 
     // Compute the coefficients
@@ -185,7 +186,7 @@ namespace samurai {
                                               // Matrix associated to the Jacobian of the Newton method
                                               // to update conserved variables
 
-                                              // Pre-fetch several variables that will be used several times
+                                              // Pre-fetch variables that will be used several times
                                               // so as to exploit (possible) vectorization
                                               // as well as to enhance readability
                                               auto alpha1_loc   = local_conserved_variables(Indices::ALPHA1_INDEX);
@@ -198,11 +199,9 @@ namespace samurai {
                                               // Save phasic velocities and initial specific internal energy of phase 1
                                               // for the total energy update
                                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               auto e1_0             = m1E1_loc*inv_m1_loc;
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 vel1_loc[d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
@@ -300,16 +299,15 @@ namespace samurai {
 
                                               // Re-update conserved variables
                                               // Newton method loop to compute pressure and temperature
-                                              // (so far we have compute just delta_p and delta_T)
+                                              // (so far we have computed just delta_p and delta_T).
                                               // Pay attention to the variable that we employ in the Newton:
-                                              // it is basically necessary to employ the most restricting
-                                              // from a thermodynamic point of view
-                                              // so as to compute always admissible state for both phases.
-                                              // In this case, this means gas phase, i.e. phase 2 (p2, T2).
+                                              // it is basically necessary to employ the most restrictive one
+                                              // from a thermodynamic point of view so as to always compute
+                                              // admissible states for both phases.
+                                              // In this case, this means the gas phase, i.e. phase 2 (p2, T2).
                                               // Suppose on the contrary that we update p1. If p1 at the beginning is,
-                                              // e.g., -10^3 Pa
-                                              // (typically admissible for the liquid) and delta_p is close to zero
-                                              // because we are miming an instantaneous relaxation,
+                                              // e.g., -10^3 Pa (typically admissible for the liquid) and delta_p
+                                              // is close to zero because we are mimicking an instantaneous relaxation,
                                               // then p2 is set initially to around -10^3 which is not admissible!!!
                                               const auto rhoe_0 = rhoE_0
                                                                 - static_cast<Number>(0.5)*rho_0*norm2_vel;
@@ -394,7 +392,7 @@ namespace samurai {
                                                                          "conserved variables after relaxation");
                                               }
 
-                                              // Once pressure and temperature have been update, finalize the update
+                                              // Once pressure and temperature have been updated, finalize the update
                                               p1_loc = p2_loc + delta_p;
                                               T1_loc = T2_loc + delta_T;
 

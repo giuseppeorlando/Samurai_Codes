@@ -10,7 +10,7 @@
 
 namespace samurai {
   /**
-   * Implementation of a finite rate for velocity (splitted) and pressure+temperature
+   * Implementation of a finite rate for velocity (split) and pressure+temperature
    */
   template<class Field>
   class FiniteRatePresTempVelSplit: public Source<Field> {
@@ -39,9 +39,10 @@ namespace samurai {
     const SG_EOS<Number>& EOS_phase1; // EOS phase 1
     const SG_EOS<Number>& EOS_phase2; // EOS phase 2
 
-    Number      atol_Newton_relaxation; // Absolute tolerance for the Newton method that reupdates the variables
-    Number      rtol_Newton_relaxation; // Relative tolerance for the Newton method that reupdates the variables
-    std::size_t max_Newton_iters;       // Maximum number of iteration of Newton method that reupdates the variables
+    Number      atol_Newton_relaxation; // Absolute tolerance for the Newton method that re-updates the variables
+    Number      rtol_Newton_relaxation; // Relative tolerance for the Newton method that re-updates the variables
+    std::size_t max_Newton_iters;       // Maximum number of iterations of the Newton method
+                                        // that re-updates the variables
 
     Number tau_u; // Relaxation parameter for the velocity
     Number tau_p; // Relaxation parameter for the pressure
@@ -133,7 +134,7 @@ namespace samurai {
                 ((static_cast<Number>(1.0) - beta)*T2_loc + beta*T1_loc);
     auto pI_relax = chi*p1_loc
                   + (static_cast<Number>(1.0) - chi)*p2_loc;
-    // TODO: Possibly change, a priori this is not necessarily the same of the convective operator, even though
+    // TODO: Possibly change, a priori this is not necessarily the same as the convective operator, even though
     //       substituting uI \cdot grad\alpha we get d\alpha/dt...
 
     // Compute the coefficients
@@ -185,7 +186,7 @@ namespace samurai {
 
                                               Matrix_Relaxation A_relax; // Matrix associated to the relaxation
 
-                                              // Pre-fetch several variables that will be used several times
+                                              // Pre-fetch variables that will be used several times
                                               // so as to exploit (possible) vectorization
                                               // as well as to enhance readability
                                               auto alpha1_loc   = local_conserved_variables(Indices::ALPHA1_INDEX);
@@ -198,11 +199,9 @@ namespace samurai {
                                               // Save phasic velocities and initial specific internal energy of phase 1
                                               // for the total energy update
                                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               auto e1_0             = m1E1_loc*inv_m1_loc;
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 vel1_loc[d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
@@ -307,18 +306,16 @@ namespace samurai {
 
                                               // Re-update conserved variables
                                               // Bisection method to compute pressure and temperature
-                                              // (so far we have compute just delta_p and delta_T)
-                                              // We try to employ the most restricting
-                                              // from a thermodynamic point of view
-                                              // so as to compute always admissible state for both phases.
-                                              // In this case this
-                                              // is for gas phase.
-                                              // The idea is that we derive the temperature of gas phase as a function
-                                              // of the pressure
-                                              // from saturation constraint (and we do it through a bisection method,
-                                              // but likely for SG-EOS this can be done analytically).
-                                              // Then, we are left with one equation (energy conservation) as a function
-                                              // of one variable (pressure) and we solve it through bisection
+                                              // (so far we have computed just delta_p and delta_T).
+                                              // We try to employ the most restrictive variables from a thermodynamic
+                                              // point of view so as to always compute admissible states
+                                              // for both phases. In this case, this is the gas phase.
+                                              // The idea is that we derive the temperature of the gas phase
+                                              // as a function of the pressure from the saturation constraint
+                                              // (for SG-EOS this is done analytically).
+                                              // Then, we are left with one equation (energy conservation)
+                                              // as a function of one variable (pressure)
+                                              // and we solve it through bisection
                                               const auto rhoe_0 = rhoE_0
                                                                 - static_cast<Number>(0.5)*rho_0*(norm2_um + Y1_0*Y2_0*norm2_deltau);
                                               auto solve_T2_from_f1 = [&](Number p2)
@@ -363,7 +360,7 @@ namespace samurai {
                                               p2_loc = Math::bisection(g_p, -EOS_phase2.get_pi_infty() + static_cast<Number>(1e-6), static_cast<Number>(1e20));
                                               T2_loc = solve_T2_from_f1(p2_loc);
 
-                                              // Once pressure and temperature have been update, finalize the update
+                                              // Once pressure and temperature have been updated, finalize the update
                                               p1_loc = p2_loc + delta_p;
                                               T1_loc = T2_loc + delta_T;
 

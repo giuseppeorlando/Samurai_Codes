@@ -10,7 +10,7 @@
 
 namespace samurai {
   /**
-   * Implementation of a instantaneous velocity relaxation operator
+   * Implementation of a dummy relaxation operator (no relaxation)
    */
   template<class Field>
   class RelaxationDummyOperator: public Source<Field> {

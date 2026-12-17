@@ -10,7 +10,7 @@
 
 namespace samurai {
   /**
-   * Implementation of a instantaneous pressure relaxation operator
+   * Implementation of an instantaneous pressure relaxation operator
    */
   template<class Field>
   class RelaxationPresOperator: public Source<Field> {
@@ -54,7 +54,7 @@ namespace samurai {
                                             {
                                               local_conserved_variables = field[cell];
 
-                                              // Pre-fetch several variables that will be used several times
+                                              // Pre-fetch variables that will be used several times
                                               // so as to exploit (possible) vectorization
                                               // as well as to enhance readability
                                               auto alpha1_loc   = local_conserved_variables(Indices::ALPHA1_INDEX);
@@ -66,11 +66,9 @@ namespace samurai {
                                               // Focus on the pressure relaxation
                                               // Compute the initial fields for the pressure relaxation
                                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               auto e1_0             = m1E1_loc*inv_m1_loc;
                                               auto e2_0             = m2E2_loc*inv_m2_loc;
                                               auto norm2_vel1       = static_cast<Number>(0.0);

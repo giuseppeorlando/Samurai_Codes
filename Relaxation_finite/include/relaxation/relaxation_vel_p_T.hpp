@@ -10,7 +10,7 @@
 
 namespace samurai {
   /**
-   * Implementation of a instantaneous relaxation operator (velocity, pressure+temperature)
+   * Implementation of an instantaneous relaxation operator (velocity, pressure+temperature)
    */
   template<class Field>
   class RelaxationVelPresTempOperator: public Source<Field> {
@@ -58,7 +58,7 @@ namespace samurai {
                                               std::array<Number, Field::dim> vel1_loc;
                                               std::array<Number, Field::dim> vel2_loc;
 
-                                              // Pre-fetch several variables that will be used several times
+                                              // Pre-fetch variables that will be used several times
                                               // so as to exploit (possible) vectorization
                                               // as well as to enhance readability
                                               auto alpha1_loc   = local_conserved_variables(Indices::ALPHA1_INDEX);
@@ -71,11 +71,9 @@ namespace samurai {
                                               // Save phasic velocities and initial specific internal energy of phase 1
                                               // for the total energy update
                                               const auto inv_m1_loc = static_cast<Number>(1.0)/m1_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               const auto inv_m2_loc = static_cast<Number>(1.0)/m2_loc;
-                                                                      // TODO: Add treatment for vanishing volume
-                                                                      // fraction
+                                              // TODO: Add treatment for vanishing volume fraction
                                               auto e1_0             = m1E1_loc*inv_m1_loc;
                                               for(std::size_t d = 0; d < Field::dim; ++d) {
                                                 vel1_loc[d] = local_conserved_variables(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_loc;
